@@ -30,6 +30,32 @@ function runStyle(
 	if (font) element.setAttribute('font-family', getSubstituteFontFamily(font));
 }
 
+/**
+ * A paragraph's left and right margins and its first-line indent in px, from its own `a:pPr`
+ * (`marL`, `marR`, `indent`), else its list level's, else the list style default.
+ */
+function paragraphMargins(
+	shape: DiagramDrawingShape,
+	index: number,
+): { left: number; right: number; indent: number } {
+	const body = shape.body;
+	const own = body?.paragraphs[index]?.properties;
+	const level = body?.listStyle?.levels[own?.level ?? 0];
+	const fallback = body?.listStyle?.default;
+	const emu = (key: 'marginLeftEmu' | 'marginRightEmu' | 'indentEmu'): number =>
+		(own?.[key] ?? level?.[key] ?? fallback?.[key] ?? 0) / 9525;
+	const indent = emu('indentEmu');
+	// A hanging indent holds the bullet, which is not painted: the text of every line starts at
+	// the margin, as Office draws it after the bullet.
+	const bullet = own?.bullet ?? level?.bullet ?? fallback?.bullet;
+	const bulleted = bullet !== undefined && bullet.kind !== 'none';
+	return {
+		left: emu('marginLeftEmu'),
+		right: emu('marginRightEmu'),
+		indent: bulleted && indent < 0 ? 0 : indent,
+	};
+}
+
 /** Paint every paragraph and run, retaining authored styles instead of flattening to one label. */
 export function diagramTextElement(
 	doc: Document,
@@ -66,7 +92,12 @@ export function diagramTextElement(
 			}
 			return ((em ?? [...content].length * 0.5) * (run.sizePt ?? 12) * 96) / 72;
 		};
-		const maxWidth = shape.body?.bodyProperties?.wrap === 'none' ? Infinity : contentWidth;
+		const margins = paragraphMargins(shape, paragraphIndex);
+		// A positive first-line indent narrows every line here, so no line overflows.
+		const maxWidth =
+			shape.body?.bodyProperties?.wrap === 'none'
+				? Infinity
+				: Math.max(1, contentWidth - margins.left - margins.right - Math.max(0, margins.indent));
 		const plain = runs.map((run) => run.text).join('');
 		let offset = 0;
 		const lines = wrapStyledRuns(runs, maxWidth, measure, { breakWords: true });
@@ -81,6 +112,9 @@ export function diagramTextElement(
 				separatorBefore: index === 0 && paragraphIndex > 0 ? '\n' : separator,
 				first: index === 0,
 				last: index === lines.length - 1,
+				// Office keeps a hanging first line inside the text box.
+				left: Math.max(contentX, contentX + margins.left + (index === 0 ? margins.indent : 0)),
+				right: contentX + contentWidth - margins.right,
 			};
 		});
 	});
@@ -147,10 +181,10 @@ export function diagramTextElement(
 		const align = paragraph.align;
 		const x =
 			align === 'l'
-				? contentX
+				? paragraph.left
 				: align === 'r'
-					? contentX + contentWidth
-					: contentX + contentWidth / 2;
+					? paragraph.right
+					: (paragraph.left + paragraph.right) / 2;
 		const height = heights[index] ?? { line: size, before: 0, after: 0 };
 		y += height.before;
 		line.setAttribute('x', String(x));
