@@ -104,11 +104,11 @@ describe('diagramTextBoxContent', () => {
 			bodyProperties: {
 				anchor: 'ctr',
 				insetLeftEmu: 12700,
-				autofit: { kind: 'normal', fontScale: 50000 / 1000 },
+				autofit: { kind: 'normal', fontScale: 0.5 },
 			},
 			paragraphs: [
 				{
-					properties: { align: 'ctr', lineSpacing: { unit: 'percent', value: 90 } },
+					properties: { align: 'ctr', lineSpacing: { unit: 'percent', value: 0.9 } },
 					items: [
 						{
 							kind: 'run',

@@ -94,10 +94,13 @@ function textRun(
 	};
 }
 
-/** DrawingML spacing in twips: points as given, a percentage of the line (1.2 x the font size). */
+/**
+ * DrawingML spacing in twips: points as given, a percentage of the line (1.2 x the font size). The
+ * model holds a percentage as a fraction (100% is 1), as the reader and the writer do.
+ */
 function spacingTwips(spacing: DrawingTextSpacing | undefined, sizePt: number) {
 	if (!spacing) return twips(0);
-	const points = spacing.unit === 'points' ? spacing.value : (spacing.value / 100) * sizePt * 1.2;
+	const points = spacing.unit === 'points' ? spacing.value : spacing.value * sizePt * 1.2;
 	return twips(Math.max(0, Math.round(points * 20)));
 }
 
@@ -134,7 +137,8 @@ function paragraphOf(
 		);
 	}
 	const line = properties.lineSpacing;
-	const percent = line?.unit === 'percent' ? Math.max(0, line.value - lineReduction) : 100;
+	// A fraction of a line (1 is single spacing), `w:line` in 240ths of a line.
+	const percent = line?.unit === 'percent' ? Math.max(0, line.value - lineReduction) : 1;
 	const marginLeft = Math.round((properties.marginLeftEmu ?? 0) / EMU_PER_TWIP);
 	const indent = Math.round((properties.indentEmu ?? 0) / EMU_PER_TWIP);
 	return {
@@ -146,7 +150,7 @@ function paragraphOf(
 		spacingAfterTwips: spacingTwips(properties.spaceAfter, firstSize),
 		...(line?.unit === 'points'
 			? { lineSpacingRule: 'exact', lineSpacingTwips: signedTwips(Math.round(line.value * 20)) }
-			: { lineSpacingRule: 'auto', lineSpacingTwips: signedTwips(Math.round(percent * 2.4)) }),
+			: { lineSpacingRule: 'auto', lineSpacingTwips: signedTwips(Math.round(percent * 240)) }),
 		indentLeftTwips: signedTwips(marginLeft),
 		indentRightTwips: signedTwips(Math.round((properties.marginRightEmu ?? 0) / EMU_PER_TWIP)),
 		...(indent < 0
@@ -175,7 +179,7 @@ export function diagramTextBoxContent(
 		return undefined;
 	const bodyProperties = body.bodyProperties;
 	const autofit = bodyProperties?.autofit;
-	const fontScale = autofit?.kind === 'normal' ? (autofit.fontScale ?? 100) / 100 : 1;
+	const fontScale = autofit?.kind === 'normal' ? (autofit.fontScale ?? 1) : 1;
 	const lineReduction = autofit?.kind === 'normal' ? (autofit.lineSpacingReduction ?? 0) : 0;
 	const anchor = bodyProperties?.anchor;
 	return {
