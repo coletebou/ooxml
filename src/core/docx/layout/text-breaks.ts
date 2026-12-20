@@ -85,6 +85,12 @@ function isPlainAscii(text: string): boolean {
 }
 
 /**
+ * The en space and em space hang past the end of a right-aligned or centred line and break after,
+ * like the space and the ideographic space. No-break and thin spaces keep their width.
+ */
+const HANGING_SPACES = new Set(['\u2002', '\u2003']);
+
+/**
  * Splits one run's text into break-opportunity tokens. `sourceStart` is the
  * character offset of each token within the run's own text, so callers can
  * map a line's fragments back to a paragraph/run character range (used for
@@ -173,6 +179,7 @@ export function tokenizeRun(
 			ch === '\n' ||
 			ch === '\t' ||
 			ch === ' ' ||
+			HANGING_SPACES.has(ch) ||
 			(ch === '\u3000' && !ideographicSpaceIsPadding)
 		) {
 			flushWord();

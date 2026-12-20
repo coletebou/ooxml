@@ -610,10 +610,13 @@ function measureParagraph(
 		const lineIndex = lines.length;
 		// Trailing whitespace at a wrap point is consumed (counts toward sourceEnd)
 		// but never rendered or measured, so it cannot skew alignment/justification.
+		// The en and em spaces hang at a line's end like the ordinary space, so a right-aligned or
+		// centred line is placed by its text alone.
 		const rendered = [...placed];
 		for (
 			let trailing = rendered.at(-1)?.token;
-			trailing?.kind === 'space' && trailing.text === ' ';
+			trailing?.kind === 'space' &&
+			(trailing.text === ' ' || trailing.text === '\u2002' || trailing.text === '\u2003');
 			trailing = rendered.at(-1)?.token
 		) {
 			rendered.pop();
@@ -1323,7 +1326,9 @@ function measureParagraph(
 			lineUncountedPx += advance;
 			compressedLines.add(lines.length);
 		}
-		if (token.kind === 'space') {
+		// Only the ordinary and ideographic spaces stretch or shrink in justified text; the en and em
+		// spaces, which hang at a line's end like them, are fixed width.
+		if (token.kind === 'space' && token.text !== '\u2002' && token.text !== '\u2003') {
 			lineSpacePx += advance;
 			if (!fixedSpaces?.has(tokenIndex)) lineSpaceShrinkUnits += spaceShrinkUnits(advance);
 			// Widened consecutive spaces keep their width when Word weighs stretching the line
