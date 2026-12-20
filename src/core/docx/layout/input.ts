@@ -96,6 +96,8 @@ export interface LayoutRun extends NumberTypography {
 	/** `w:ptab`: the run's tabs go to a fixed point of the line, whatever the tab stops. */
 	positionalTab?: TextRun['positionalTab'];
 	underline?: boolean;
+	/** Word's underline style when not single (`w:u/@w:val`), display only. */
+	underlineStyle?: import('../theme-model').WordUnderlineStyle;
 	/** `w:u/@w:color` (or its theme colour), when the underline is not drawn in the text colour. */
 	underlineColor?: string;
 	strike?: boolean;

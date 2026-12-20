@@ -131,6 +131,36 @@ function leaderElement(
 	return el;
 }
 
+/**
+ * Word's underline style and color, and a double strike, as CSS text decoration. In Word a thick or
+ * heavy line is about 0.09 em and a single one about 0.075 em (the font's own). CSS has no dot-dash
+ * line, so those draw dashed, and no double wave, so it draws one wave. Word draws a strikethrough
+ * in the text color, so a struck run keeps it.
+ */
+function styleDecoration(
+	el: HTMLSpanElement,
+	fragment: LayoutLine['fragments'][number],
+	underline: boolean,
+) {
+	const style = underline ? fragment.underlineStyle : undefined;
+	// A double strike next to an underline leaves the underline single.
+	const line =
+		(fragment.doubleStrike && !underline) || style === 'double'
+			? 'double'
+			: style?.startsWith('dotted')
+				? 'dotted'
+				: style?.startsWith('dash') || style?.startsWith('dot')
+					? 'dashed'
+					: style?.startsWith('wav')
+						? 'wavy'
+						: undefined;
+	if (line) el.style.setProperty('text-decoration-style', line);
+	if (style === 'thick' || style?.endsWith('Heavy'))
+		el.style.setProperty('text-decoration-thickness', '0.09em');
+	if (underline && fragment.underlineColor && !fragment.strike && !fragment.reviewStyle)
+		el.style.setProperty('text-decoration-color', fragment.underlineColor);
+}
+
 function styleFragment(
 	el: HTMLSpanElement,
 	fragment: LayoutLine['fragments'][number],
@@ -189,16 +219,17 @@ function styleFragment(
 	if (fragment.mergeField) el.dataset.mergeField = '';
 	// Drawn with the ligatures it was measured with: none unless the run asks (#444).
 	el.style.fontVariantLigatures = ligatureCss(fragment.ligatures ?? 'none');
+	// A words-only underline leaves out the spaces between words (and tabs).
+	const underline =
+		fragment.underline && !(fragment.underlineStyle === 'words' && !/\S/.test(fragment.text));
 	const lines = [
-		(fragment.underline || (fragment.reviewStyle && 'underline' in fragment.reviewStyle)) &&
-			'underline',
+		(underline || (fragment.reviewStyle && 'underline' in fragment.reviewStyle)) && 'underline',
 		(fragment.strike || (fragment.reviewStyle && 'strike' in fragment.reviewStyle)) &&
 			'line-through',
 	].filter(Boolean);
 	if (lines.length) el.style.textDecorationLine = lines.join(' ');
-	if (fragment.underlineColor && !fragment.strike && !fragment.reviewStyle)
-		el.style.textDecorationColor = fragment.underlineColor;
-	if (fragment.doubleStrike && !fragment.underline) el.style.textDecorationStyle = 'double';
+	// The underline's own style, thickness and color, and a double strike.
+	if (underline || fragment.strike) styleDecoration(el, fragment, Boolean(underline));
 	if (fragment.bidiDirection) el.dir = fragment.bidiDirection;
 	if (fragment.bidiOverride) el.style.unicodeBidi = 'bidi-override';
 	if (fragment.smallCaps && fragment.text)

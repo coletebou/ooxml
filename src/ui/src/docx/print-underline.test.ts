@@ -50,6 +50,13 @@ const rule = (selector: string) =>
 		printCss,
 	)?.[2] ?? '';
 
+const decoration = (el: HTMLElement | undefined) => ({
+	line: el!.style.textDecorationLine,
+	style: el!.style.getPropertyValue('text-decoration-style'),
+	thickness: el!.style.getPropertyValue('text-decoration-thickness'),
+	color: el!.style.getPropertyValue('text-decoration-color'),
+});
+
 const piece = (extra: Partial<LayoutLine['fragments'][number]>, text = '') => ({
 	text,
 	xPx: 40,
@@ -121,5 +128,69 @@ describe('underlines through descenders in Print Layout', () => {
 	// every underlined word with a descender looked broken.
 	it('draws underlines without breaking around descenders', () => {
 		expect(rule('.dve-print-line > span')).toMatch(/text-decoration-skip-ink:\s*none/);
+	});
+});
+
+describe('underline styles in Print Layout', () => {
+	// Word draws an underline in its own style and color, and a double strikethrough as two lines.
+	// Print Layout drew every one as a plain single line in the text color, and underlined the spaces
+	// of a words-only underline.
+	it.each([
+		['double', 'double', ''],
+		['thick', '', '0.09em'],
+		['dotted', 'dotted', ''],
+		['dottedHeavy', 'dotted', '0.09em'],
+		['dash', 'dashed', ''],
+		['dashedHeavy', 'dashed', '0.09em'],
+		['dashLong', 'dashed', ''],
+		['dotDash', 'dashed', ''],
+		['dotDotDash', 'dashed', ''],
+		['dashDotHeavy', 'dashed', '0.09em'],
+		['wave', 'wavy', ''],
+		['wavyHeavy', 'wavy', '0.09em'],
+		['wavyDouble', 'wavy', ''],
+	] as const)('draws a %s underline as Word does', (underlineStyle, style, thickness) => {
+		const [el] = render([piece({ underline: true, underlineStyle }, 'Text')]);
+		expect(decoration(el)).toMatchObject({ line: 'underline', style, thickness });
+	});
+
+	it('draws a single underline as before', () => {
+		const [el] = render([piece({ underline: true }, 'Text')]);
+		expect(decoration(el)).toEqual({ line: 'underline', style: '', thickness: '', color: '' });
+	});
+
+	it('draws the underline in its own color', () => {
+		const [el] = render([piece({ underline: true, underlineColor: '#FF0000' }, 'Text')]);
+		expect(decoration(el).color.replace(/\s/g, '').toLowerCase()).toMatch(
+			/^(#ff0000|rgb\(255,0,0\))$/,
+		);
+	});
+
+	it('keeps a struck run in the text color', () => {
+		const [el] = render([
+			piece({ underline: true, strike: true, underlineColor: '#FF0000' }, 'Text'),
+		]);
+		expect(decoration(el)).toMatchObject({ line: 'underline line-through', color: '' });
+	});
+
+	it('draws a double strikethrough as two lines', () => {
+		const [double, single] = render([
+			piece({ strike: true, doubleStrike: true }, 'Text'),
+			piece({ strike: true }, 'Text'),
+		]);
+		expect(decoration(double)).toMatchObject({ line: 'line-through', style: 'double' });
+		expect(decoration(single)).toMatchObject({ line: 'line-through', style: '' });
+	});
+
+	it('leaves the spaces of a words-only underline without a line', () => {
+		const [word, space, tab] = render([
+			piece({ underline: true, underlineStyle: 'words' }, 'Text'),
+			piece({ underline: true, underlineStyle: 'words' }, '  '),
+			piece({ underline: true, underlineStyle: 'words' }, ''),
+		]);
+		expect(word!.style.textDecorationLine).toBe('underline');
+		expect(space!.style.textDecorationLine).toBe('');
+		expect(tab!.style.textDecorationLine).toBe('');
+		expect(tab!.childElementCount).toBe(0);
 	});
 });

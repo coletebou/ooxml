@@ -37,6 +37,8 @@ function runStyleTemplate(run: LayoutRun): RunFragmentStyle {
 	if (run.reviewStyle) style.reviewStyle = run.reviewStyle;
 	if (run.mergeField) style.mergeField = true;
 	if (run.underline) style.underline = true;
+	// The underline's style, for Print Layout's drawing.
+	if (run.underlineStyle) style.underlineStyle = run.underlineStyle;
 	if (run.underlineColor) style.underlineColor = run.underlineColor;
 	if (run.strike) style.strike = true;
 	if (run.doubleStrike) style.doubleStrike = true;

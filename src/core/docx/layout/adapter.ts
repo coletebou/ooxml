@@ -77,6 +77,7 @@ import {
 } from './glyph-fallback';
 import { automaticTextColor } from '../../color/contrast';
 import { wordHighlightColors } from '../highlight';
+import { isWordUnderlineStyle } from '../underline';
 import { paragraphMarkRun } from '../paragraph-mark';
 import { parseRunProperties } from '../run-properties';
 import { first, parseXml } from '../xml';
@@ -802,6 +803,13 @@ export function adaptDocumentModel(
 		if (run.positionalTab) adapted.positionalTab = run.positionalTab;
 		if (formatting.underline) {
 			adapted.underline = true;
+			// Print Layout draws the underline's style. Only a Word token is passed: pasted run
+			// properties are not checked and may hold anything.
+			if (
+				typeof formatting.underlineStyle === 'string' &&
+				isWordUnderlineStyle(formatting.underlineStyle)
+			)
+				adapted.underlineStyle = formatting.underlineStyle;
 			const underlineColor =
 				(formatting.underlineColorTheme && model.theme
 					? resolveThemeColorReference(formatting.underlineColorTheme, model.theme)

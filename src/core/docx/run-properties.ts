@@ -25,7 +25,7 @@ import {
 } from './simple-types';
 import { elements, firstWordChildren, getW, type XmlElement } from './xml';
 import { first } from '../xml/index';
-import { isWordUnderlineStyle } from './underline';
+import { WORD_UNDERLINE_TOKENS } from './underline';
 import { borderSide } from './table-borders';
 import { WORD_2010_NS } from './ligatures';
 import { parseOpenTypeRunProperties } from './number-typography';
@@ -189,8 +189,10 @@ function parseIndexedRunProperties(
 	if (underline && /^(none|0|false|off)$/.test(underlineValue ?? '')) result.underline = false;
 	else if (underline) {
 		result.underline = true;
-		if (underlineValue && isWordUnderlineStyle(underlineValue) && underlineValue !== 'single')
-			result.underlineStyle = underlineValue;
+		// The value is read case-insensitively, so the camel-case styles (dottedHeavy, dashLong,
+		// wavyDouble and the rest) keep their own token instead of falling back to single.
+		const style = WORD_UNDERLINE_TOKENS.find((token) => token.toLowerCase() === underlineValue);
+		if (style && style !== 'single' && style !== 'none') result.underlineStyle = style;
 		const color = parseRgbColor(getW(underline, 'color'));
 		if (color) result.underlineColor = color;
 		const theme = enumValue(isStThemeColor, getW(underline, 'themeColor'), 'w:themeColor');

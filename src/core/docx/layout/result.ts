@@ -43,6 +43,9 @@ export interface LayoutFragment extends NumberTypography {
 	reviewStyle?: NonNullable<import('./input').LayoutRun['reviewStyle']>;
 	mergeField?: true;
 	underline?: boolean;
+	/** Word's underline style when not single (`w:u/@w:val`), display only. */
+	underlineStyle?: import('../theme-model').WordUnderlineStyle;
+	/** `#rrggbb` underline colour (`w:u/@w:color`), display only. */
 	underlineColor?: string;
 	strike?: boolean;
 	doubleStrike?: true;
