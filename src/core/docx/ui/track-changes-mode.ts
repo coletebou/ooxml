@@ -223,6 +223,77 @@ function markMove(tr: Transaction, ids: ReadonlySet<string>, name: string): void
 }
 
 /**
+ * A step that edits content an earlier step of the same batch inserted (inserting a caption adds the
+ * paragraph, renumbers the captions after it, then renumbers its own SEQ field) has no place in the
+ * document before the batch: its range maps to the edge of the earlier insertion, so the edit landed
+ * after that insertion (a stray paragraph) and never replaced anything. Fold it into the closed slice
+ * the earlier step inserted, so the tracker sees the one insertion the batch amounts to. Steps between
+ * the two that lie wholly after the insertion only move by the size it changed by. The folded steps
+ * must rebuild the same document as the batch, or the batch is tracked as it was.
+ */
+function foldEditsInsideInsertions(steps: ReplaceStep[], startDoc: ProseMirrorNode): ReplaceStep[] {
+	if (steps.length < 2) return steps;
+	const folded: ReplaceStep[] = [];
+	let doc = startDoc;
+	for (const step of steps) {
+		const next = step.apply(doc).doc;
+		if (!next) return steps;
+		const at = insertionHolding(folded, step);
+		if (at >= 0) {
+			const into = expectDefined(folded[at], 'folded step');
+			const delta = step.slice.size - (step.to - step.from);
+			folded[at] = new ReplaceStep(
+				into.from,
+				into.to,
+				next.slice(into.from, into.from + into.slice.size + delta),
+			);
+			for (let k = at + 1; k < folded.length; k++) {
+				const later = expectDefined(folded[k], 'folded step');
+				folded[k] = new ReplaceStep(
+					later.from + delta,
+					later.to + delta,
+					later.slice,
+					// `structure` is not in prosemirror-transform's typings; the step's JSON carries it.
+					later.toJSON().structure === true,
+				);
+			}
+		} else folded.push(step);
+		doc = next;
+	}
+	if (folded.length === steps.length) return steps;
+	let rebuilt = startDoc;
+	for (const step of folded) {
+		const result = step.apply(rebuilt);
+		if (!result.doc) return steps;
+		rebuilt = result.doc;
+	}
+	return rebuilt.eq(doc) ? folded : steps;
+}
+
+/**
+ * The latest earlier step whose closed insertion holds `step`'s whole range, with every step after it
+ * wholly past that insertion (so the insertion still sits where it was inserted); -1 when there is none.
+ */
+function insertionHolding(folded: readonly ReplaceStep[], step: ReplaceStep): number {
+	let after = Infinity;
+	for (let j = folded.length - 1; j >= 0; j--) {
+		const into = expectDefined(folded[j], 'folded step');
+		const end = into.from + into.slice.size;
+		if (
+			into.slice.size > 0 &&
+			into.slice.openStart === 0 &&
+			into.slice.openEnd === 0 &&
+			after >= end &&
+			step.from >= into.from &&
+			step.to <= end
+		)
+			return j;
+		after = Math.min(after, into.from);
+	}
+	return -1;
+}
+
+/**
  * When enabled, rewrites local editing transactions so insertions/deletions become tracked-change
  * marks (see applyTrackedReplace) instead of directly changing the visible text. Handles the common
  * cases of pure text replacement (typing, IME, backspace/delete, cut, paste) and supported
@@ -320,8 +391,9 @@ export function trackChangesPlugin(
 			// back to the original document, then forward through the tracked edits (which keep
 			// deleted text in place).
 			const untracked = new Mapping();
-			const changes = steps.map((step) => {
-				const replace = step as ReplaceStep;
+			// An edit inside an insertion of the same batch joins that insertion.
+			const replaces = steps.filter((step): step is ReplaceStep => step instanceof ReplaceStep);
+			const changes = foldEditsInsideInsertions(replaces, oldState.doc).map((replace) => {
 				const back = untracked.invert();
 				const from = transform.mapping.map(back.map(replace.from, 1), 1);
 				const to = Math.max(from, transform.mapping.map(back.map(replace.to, -1), -1));
