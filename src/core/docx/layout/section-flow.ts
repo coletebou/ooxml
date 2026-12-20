@@ -398,28 +398,51 @@ export class SectionFlow {
 			// A paragraph kept with the next one brings its space after into the chain whether or not
 			// its lines are kept together (#390).
 			const spacingAfterPx = this.spacingAfterSuppressed(i) ? 0 : layout.spacingAfterPx;
+			// A forced page or column break ends the page there, so only the lines up to it must fit, without
+			// the space after, and nothing after it is kept with them. So does the end of the section or of the
+			// document, or a next paragraph that starts its own page: the chain's last paragraph may end with
+			// its space after below the body, as any paragraph at a page end does.
+			const breakLine = layout.lines.findIndex(
+				(_, line) => layout.pageBreakAfterLine.has(line) || layout.columnBreakAfterLine.has(line),
+			);
+			// A break that opens the chain's own first paragraph (its first line is empty) starts the page its
+			// chain goes on over, so it ends nothing here.
+			const forced = breakLine >= 0 && !(i === startIndex && this.startsPage(i));
+			const chainEnds = forced || i + 1 >= this.blocks.length || this.startsPage(i + 1);
 			if (!block.keepNext) {
 				// Keep enough of the follower for widow/orphan control to leave it on this track.
-				const leadingLines = widowControlEnabled(block.widowControl) ? 2 : 1;
+				const widowLines = widowControlEnabled(block.widowControl) ? 2 : 1;
+				const leadingLines = forced ? Math.min(widowLines, breakLine + 1) : widowLines;
+				const split = !block.keepLines && this.canSplitParagraph(block, layout);
+				const headLines = split ? leadingLines : forced ? breakLine + 1 : layout.lines.length;
+				// The chain's last paragraph, keep lines or not, may end with its space after below the body, as
+				// any paragraph at a page end does.
 				total +=
 					before +
-					(block.keepLines
-						? layout.contentHeightPx + layout.spacingAfterPx
-						: this.canSplitParagraph(block, layout)
-							? this.leadingLinesHeight(layout, leadingLines)
-							: // In mode 15 a whole follower above the notes brings its space after
-								// (R-apres-sur-notes); earlier modes let it run into the separator (#1095).
-								layout.contentHeightPx +
-								(this.section.spacingAfterAboveNotes && this.cursor.notesBelowBody
-									? spacingAfterPx
-									: 0));
+					(split || forced
+						? this.leadingLinesHeight(layout, headLines)
+						: // In mode 15 a whole follower above the notes brings its space after
+							// (R-apres-sur-notes); earlier modes let it run into the separator (#1095).
+							layout.contentHeightPx +
+							(this.section.spacingAfterAboveNotes && this.cursor.notesBelowBody
+								? spacingAfterPx
+								: 0));
 				break;
 			}
 			// Without keepLines, a splittable multi-line keepNext paragraph breaks the unbroken
 			// keep-together requirement once its minimum leading lines fit (#579).
 			if (this.canSplitParagraph(block, layout)) {
-				const minHeadLines = widowControlEnabled(block.widowControl) ? 2 : 1;
+				const widowLines = widowControlEnabled(block.widowControl) ? 2 : 1;
+				const minHeadLines = forced ? Math.min(widowLines, breakLine + 1) : widowLines;
 				total += before + this.leadingLinesHeight(layout, minHeadLines);
+				break;
+			}
+			if (forced) {
+				total += before + this.leadingLinesHeight(layout, breakLine + 1);
+				break;
+			}
+			if (chainEnds) {
+				total += before + layout.contentHeightPx;
 				break;
 			}
 			total += before + layout.contentHeightPx + spacingAfterPx;
@@ -865,7 +888,8 @@ export class SectionFlow {
 						? 0
 						: keepNextChainPx
 					: block.keepLines && !leadingPageBreak
-						? spacingBeforePx + layout.contentHeightPx + layout.spacingAfterPx
+						? // Its lines must fit together; its space after may end below the body.
+							spacingBeforePx + layout.contentHeightPx
 						: 0;
 			const moveOversizedKeepChain = keepNextChainPx > 0 && !leadingPageBreak;
 			const wrapsAtAnchor = Boolean(
