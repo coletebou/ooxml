@@ -116,6 +116,8 @@ export function renderDocument(core: EditorCore): void {
 		nodeViews: bodyImageNodeViews(core),
 		handleDOMEvents: { mousedown: selectOnDrawingMouseDown },
 		decorations: secondaryDrawingDecorations,
+		// Typing on a selected SmartArt types into it, not over it.
+		handleTextInput: (_view, _from, _to, text) => core.inserts.smartArt.typeInto(text),
 		handleClick: (view, pos, event) => core.inserts.handleClick(view, pos, event),
 		// A click on an equation puts the caret in it (its editing box), display or inline.
 		handleClickOn: (view, _pos, node, nodePos, event) => {

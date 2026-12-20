@@ -7,6 +7,7 @@ import type { EditorLocale } from './localization';
 import type { RibbonAction } from './ribbon-action';
 import type { SmartArtController, SmartArtHost } from './smartart-controller';
 import { loadSmartArtKit } from './smartart-loader';
+import { selectedDiagramNode } from './smartart-selection';
 
 /** The "Choose a SmartArt Graphic" dialog frame; the picker goes in once the UI has loaded. */
 export const createSmartArtDialogShell = (): HTMLElement =>
@@ -65,6 +66,23 @@ export class SmartArtSlot {
 			(error: unknown) =>
 				this.host.reportError(error instanceof Error ? error : new Error(String(error))),
 		);
+		return true;
+	}
+
+	/**
+	 * Typing while a SmartArt is selected types into one of its nodes (loading the SmartArt UI on
+	 * first use) instead of replacing the diagram; false when none is selected.
+	 */
+	typeInto(text: string): boolean {
+		const view = this.host.view();
+		if (!view?.editable || !selectedDiagramNode(view.state)) return false;
+		if (this.controller) this.controller.typeInto(text);
+		else
+			this.load().then(
+				(controller) => controller.typeInto(text),
+				(error: unknown) =>
+					this.host.reportError(error instanceof Error ? error : new Error(String(error))),
+			);
 		return true;
 	}
 

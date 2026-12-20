@@ -109,6 +109,14 @@ export class SmartArtTextPaneController {
 		this.sync();
 	}
 
+	/** The text pane's own node, when it still exists. */
+	paneNode(): string | undefined {
+		const nodes = this.host.nodes();
+		return this.current && nodes?.some((node) => node.id === this.current)
+			? this.current
+			: undefined;
+	}
+
 	/** The node commands act on: the text pane's, else the diagram's last node. */
 	currentNode(): string | undefined {
 		const nodes = this.host.nodes();

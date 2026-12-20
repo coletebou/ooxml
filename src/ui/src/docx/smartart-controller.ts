@@ -107,6 +107,29 @@ export class SmartArtController {
 		return true;
 	}
 
+	/**
+	 * Text typed while the SmartArt itself is selected goes to the end of a node (the text pane's,
+	 * else the first) and the text pane opens on it with the caret after it, so the next keys type
+	 * there. Without this the keystroke replaced the whole diagram.
+	 */
+	typeInto(text: string): void {
+		const view = this.host.view();
+		const selected = view && selectedDiagram(view.state);
+		if (!view?.editable || !selected) return;
+		const id = this.text.paneNode() ?? selected.diagram.nodes[0]?.id;
+		const node = selected.diagram.nodes.find((candidate) => candidate.id === id);
+		if (node) {
+			setDiagramNodeText(view, node.id, node.text + text);
+			this.text.select(node.id);
+		}
+		if (!this.text.open) this.text.setOpen(true);
+		else this.text.pane.focusSelected();
+		const input = this.text.pane.shadowRoot?.querySelector<HTMLInputElement>(
+			`input[data-node="${CSS.escape(id ?? '')}"]`,
+		);
+		input?.setSelectionRange(input.value.length, input.value.length);
+	}
+
 	private run(key: SmartArtKey): void {
 		const view = this.host.view();
 		if (!view || !selectedDiagram(view.state)) return;
