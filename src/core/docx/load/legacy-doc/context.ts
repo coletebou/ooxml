@@ -7,6 +7,7 @@ import type { DocParaProps } from '@christophervr/ole2/doc-para-props';
 import type { DocStyle } from '@christophervr/ole2/doc-styles';
 import { RELATIONSHIP_TYPES } from '../../../opc/index';
 import type { EmbeddedObjects } from './objects';
+import { addUniqueWarning } from '../../parse-diagnostics';
 
 export interface Relationship {
 	id: string;
@@ -189,7 +190,7 @@ export class Conversion {
 			if (font.charset === 2 && font.name) this.symbolFonts.add(font.name.toLowerCase());
 	}
 	warn(message: string): void {
-		if (!this.warnings.includes(message)) this.warnings.push(message);
+		addUniqueWarning(this.warnings, message);
 	}
 	/** The run formatting a paragraph style and a character style give, cached. */
 	charBase(paragraph: number | undefined, character: number | undefined): DocCharProps {

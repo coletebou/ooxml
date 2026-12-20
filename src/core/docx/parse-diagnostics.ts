@@ -15,9 +15,28 @@ export function withParseWarnings<T>(warnings: string[] | undefined, fn: () => T
 	}
 }
 
+// The warnings already in each list, so adding one is a set lookup rather than a scan of the whole list
+// (a file with tens of thousands of distinct invalid values took tens of seconds to load). Lists are
+// append-only; entries pushed directly are picked up on the next add.
+const seenWarnings = new WeakMap<string[], { set: Set<string>; length: number }>();
+
+/** Appends `message` to `list` unless it is already there, in time independent of the list's length. */
+export function addUniqueWarning(list: string[], message: string): void {
+	let seen = seenWarnings.get(list);
+	if (!seen || seen.length > list.length) {
+		seen = { set: new Set(), length: 0 };
+		seenWarnings.set(list, seen);
+	}
+	for (; seen.length < list.length; seen.length++) seen.set.add(list[seen.length]!);
+	if (seen.set.has(message)) return;
+	list.push(message);
+	seen.set.add(message);
+	seen.length++;
+}
+
 /** Records a de-duplicated warning when a sink is active. */
 export function reportParseWarning(message: string): void {
-	if (sink && !sink.includes(message)) sink.push(message);
+	if (sink) addUniqueWarning(sink, message);
 }
 
 /**

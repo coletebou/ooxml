@@ -63,7 +63,7 @@ import {
 	parseRelationships,
 	storyRelationships,
 } from './package-parts';
-import { withParseWarnings } from './parse-diagnostics';
+import { addUniqueWarning, withParseWarnings } from './parse-diagnostics';
 import { readDocumentVariables } from './document-variables';
 import { picturePartNames } from './picture-part-names';
 import { imageWarnings, indexWordElements, warningsFor } from './parse-warnings';
@@ -465,8 +465,7 @@ export async function readPackage(
 		...storyBookmarkWarnings(model),
 		...diagramWarnings(pictureBlocks),
 	);
-	for (const warning of schemaWarnings)
-		if (!model.warnings.includes(warning)) model.warnings.push(warning);
+	for (const warning of schemaWarnings) addUniqueWarning(model.warnings, warning);
 	// Pictures anywhere in the document: body, headers, footers, footnotes and endnotes.
 	const imagePartNames = picturePartNames(pictureBlocks);
 	const pictureBullets = Object.values(model.numberingCatalog?.pictureBullets ?? {});
