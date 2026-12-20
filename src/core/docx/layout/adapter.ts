@@ -45,6 +45,7 @@ import { DEFAULT_FONT_SIZE_PT, NO_TWIPS, ptToPx } from './units';
 import { chartPaint } from './chart-paint-overlay';
 import { inkPaint } from './ink-paint';
 import { smartArtPaint } from './smartart-paint';
+import { docxDiagramPreviewLoaded } from '../diagram-paint';
 import { drawingPictureShadow } from '../shape-svg';
 import { pictureLookPaint } from '../picture-frame-svg';
 import { inlinePictureFrame } from '../drawing-transform';
@@ -295,6 +296,8 @@ interface AdaptContextFingerprint {
 	textMeasurer: TextMeasurer | undefined;
 	shortDateFormat: LayoutReviewOptions['shortDateFormat'];
 	hasTextBoxes: boolean;
+	/** A diagram laid out before its engine loaded was drawn as its frame. */
+	diagramPreview: boolean;
 }
 
 interface CachedAdaptedBlock {
@@ -340,7 +343,8 @@ function sameAdaptFingerprint(a: AdaptContextFingerprint, b: AdaptContextFingerp
 		a.englishHyphenation === b.englishHyphenation &&
 		a.textMeasurer === b.textMeasurer &&
 		a.shortDateFormat === b.shortDateFormat &&
-		a.hasTextBoxes === b.hasTextBoxes
+		a.hasTextBoxes === b.hasTextBoxes &&
+		a.diagramPreview === b.diagramPreview
 	);
 }
 
@@ -468,6 +472,7 @@ export function adaptDocumentModel(
 			textMeasurer,
 			shortDateFormat: options.shortDateFormat,
 			hasTextBoxes,
+			diagramPreview: docxDiagramPreviewLoaded(),
 		};
 		if (!sessionCache.fingerprint || !sameAdaptFingerprint(sessionCache.fingerprint, fingerprint)) {
 			sessionCache.version++;

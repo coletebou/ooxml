@@ -49,6 +49,12 @@ export function loadDocxDiagramPreview(): Promise<void> {
 	return state.loading.then(() => undefined);
 }
 
+/**
+ * Whether the approximate layout engine has loaded. Print Layout keeps the blocks it laid out
+ * while it was loading, so it lays them out again once this changes.
+ */
+export const docxDiagramPreviewLoaded = (): boolean => state.preview !== undefined;
+
 /** Calls `listener` once the approximate layout engine has loaded. */
 export function onDocxDiagramPreview(listener: () => void): () => void {
 	state.listeners.add(listener);
