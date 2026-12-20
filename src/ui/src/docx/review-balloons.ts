@@ -13,6 +13,7 @@ import {
 import {
 	cellMarkOf,
 	inlineNodeRun,
+	mayCarryRevision,
 	paragraphFormattingRevision,
 	paragraphFromAttrs,
 	tablePropertyRevisionOf,
@@ -45,7 +46,9 @@ export function paragraphBalloons(
 	const numbering = paragraph.attrs.numberingRevision as { author?: string } | null;
 	if (numbering && shown(numbering.author)) lines.push(NUMBERING_CHANGE_TEXT);
 	paragraph.forEach((child) => {
-		const run: TextRun | undefined = child.isInline ? inlineNodeRun(child) : undefined;
+		// Plain text has no formatting revision, so its run is not built.
+		const run: TextRun | undefined =
+			child.isInline && mayCarryRevision(child) ? inlineNodeRun(child) : undefined;
 		const revision =
 			run?.formatRevision ?? (run?.revision?.kind === 'formatChange' ? run.revision : undefined);
 		if (!run || !revision || !shown(revision.author)) return;

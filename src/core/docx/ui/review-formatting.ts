@@ -3,7 +3,7 @@ import type { Transaction } from 'prosemirror-state';
 import type { Revision, TextRun } from '../model';
 import { restoreRunFormatting } from '../restore-run-format';
 import { marksForRun } from './run-marks';
-import { inlineNodeRun } from './run-adapter';
+import { inlineNodeRun, mayCarryRevision } from './run-adapter';
 import {
 	RUN_FORMAT_MARKS as FORMAT_MARKS,
 	setInlineRunFormatting,
@@ -12,7 +12,7 @@ import {
 
 /** Imported formatting history travels with run marks or inline object attributes. */
 export function formattingRevision(node: ProseMirrorNode): Revision | undefined {
-	if (node.type.name === 'equation') return undefined;
+	if (node.type.name === 'equation' || !mayCarryRevision(node)) return undefined;
 	const props = inlineNodeRun(node);
 	const revision = props?.formatRevision ?? props?.revision;
 	return revision?.kind === 'formatChange' ? revision : undefined;

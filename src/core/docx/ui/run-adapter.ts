@@ -411,3 +411,18 @@ function inkAttr(text: string): DocxInk {
 	inks.set(text, ink);
 	return ink;
 }
+
+/** The marks that put a tracked change on a text run: insertion, deletion, or kept run properties. */
+const REVISION_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion', 'runProperties']);
+
+/**
+ * Whether `node` can hold a tracked change in its run. Plain text with none of the revision marks has
+ * no `revision` or `formatRevision`, so a pass that reads only revisions (the review display, the
+ * change list) can skip building its run; an atom keeps its history in its own attributes and always
+ * may.
+ */
+export function mayCarryRevision(node: ProseMirrorNode): boolean {
+	if (!node.isText) return true;
+	for (const mark of node.marks) if (REVISION_MARKS.has(mark.type.name)) return true;
+	return false;
+}

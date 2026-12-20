@@ -3,6 +3,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view';
 import {
 	formattingRevision,
 	inlineNodeRun,
+	mayCarryRevision,
 	paragraphFormattingRevision,
 	paragraphMarkRevision,
 	rowRevisionOf,
@@ -57,6 +58,12 @@ interface MarkContext {
 const changeMark = (node: Node) =>
 	node.marks.find((mark) => mark.type.name === 'insertion' || mark.type.name === 'deletion');
 
+/**
+ * The run of an inline node that can hold a tracked change. Plain text has none, and building its
+ * run for every node of a document was the largest part of drawing the marks while it opens.
+ */
+const revisionRun = (node: Node) => (mayCarryRevision(node) ? inlineNodeRun(node) : undefined);
+
 /** The review marks of one node at `pos`: format markup and runs the mode hides. */
 function markNode(node: Node, pos: number, context: MarkContext, marks: ReviewMark[]): void {
 	const { mode, markup } = context;
@@ -98,7 +105,7 @@ function markNode(node: Node, pos: number, context: MarkContext, marks: ReviewMa
 	if (cellText && node.firstChild?.isTextblock)
 		marks.push({ from: pos + 2, to: pos + 2, node: false, className: '', balloon: [cellText] });
 	if (!node.isInline) return;
-	const run = inlineNodeRun(node);
+	const run = revisionRun(node);
 	const formatRevision =
 		formattingRevision(node) ??
 		(run?.formatRevision?.kind === 'formatChange' ? run.formatRevision : undefined) ??

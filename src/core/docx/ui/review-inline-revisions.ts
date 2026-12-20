@@ -1,9 +1,10 @@
 import type { Node } from 'prosemirror-model';
 import type { Transaction } from 'prosemirror-state';
 import type { Revision, TextRun } from '../model';
-import { inlineNodeRun } from './run-adapter';
+import { inlineNodeRun, mayCarryRevision } from './run-adapter';
 
 export function inlineTextRevision(node: Node): Revision | undefined {
+	if (!mayCarryRevision(node)) return undefined;
 	const revision = inlineNodeRun(node)?.revision;
 	return revision && ['insert', 'delete', 'moveTo', 'moveFrom'].includes(revision.kind)
 		? revision
