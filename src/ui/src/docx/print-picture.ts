@@ -290,15 +290,19 @@ export function pictureElement(
 		const element = document.createElement('span');
 		element.className = 'dve-print-picture';
 		element.style.position = 'absolute';
-		element.style.width = `${object.widthPx}px`;
-		element.style.height = `${object.heightPx}px`;
+		// A cropped picture painted through an SVG pattern is snapped to whole pixels, as Word's raster
+		// is; at fractional sizes its hairlines fall between pixels and print too light.
+		const snapWidth = Math.max(1, Math.round(object.widthPx));
+		const snapHeight = Math.max(1, Math.round(object.heightPx));
+		element.style.width = `${snapWidth}px`;
+		element.style.height = `${snapHeight}px`;
 		if (object.altText) {
 			element.setAttribute('role', 'img');
 			element.setAttribute('aria-label', object.altText);
 		}
 		element.style.transform = pictureTransformCss(object.transform);
 		if (shadow && !shadow.extent) element.style.filter = pictureShadowCss(shadow);
-		element.append(pictureSvg(document, object.pictureFill, url, object.widthPx, object.heightPx));
+		element.append(pictureSvg(document, object.pictureFill, url, snapWidth, snapHeight));
 		return element;
 	}
 	const element = document.createElement(url ? 'img' : 'div');
