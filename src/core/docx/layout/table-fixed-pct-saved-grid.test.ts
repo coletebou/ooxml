@@ -1,11 +1,11 @@
-// APEX (#apex/13642): guard for a fixed-layout table with a percentage width (`w:tblW w:type="pct"`) in a Word 2007
-// (mode 12) document. A 75 percent table in a 3060-twip text column saved at 1308 + 431 + 718 = 2457 twips looked
+// Guard for a fixed-layout table with a percentage width (`w:tblW w:type="pct"`) in a Word 2007
+// (mode 12) document. A 75 percent table in a 3060-twip text column saved at 1308 + 431 + 718 = 2457 twips looks
 // 7 percent wider than its share of the column (2295), but Word's share before mode 15 is of the column plus the outer
-// cell margins: 0.75 * (3060 + 216) = 2457, so Word draws it at its saved grid with its two-word cell on one line each
-// (a public Word 16 sample: 1 page). The 1.38.0 line took the share of the column alone and narrowed it to 2295, which
-// broke the cell's words over five lines and pushed the last row to a second page. 2.21.0 already takes the margins
-// (`fixedLegacyMarginsPx`), so these cases pass there; the mode 15 case is the same table by the 2.21.0 rule (the
-// share of the column less the outer strokes), kept to show the two modes differ, not a Word measurement of a wider grid.
+// cell margins: 0.75 * (3060 + 216) = 2457, so Word draws it at its saved grid with its two-word cell on one line each.
+// Taking the share of the column alone narrows the table to 2295, which breaks the cell's words over several lines and
+// can push the last row to a second page. The layout already takes the margins (`fixedLegacyMarginsPx`); the mode 15
+// case is the same table by the modern rule (the share of the column less the outer strokes), kept to show the two
+// modes differ, not a Word measurement of a wider grid.
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from '../index';
@@ -30,7 +30,7 @@ interface Case {
 	share?: number;
 	fixed?: boolean;
 	grid?: number[];
-	/** The saved `compatibilityMode`; the document in the report is a Word 2007 one (12). */
+	/** The saved `compatibilityMode`; the default is a Word 2007 document (12). */
 	mode?: number;
 }
 
@@ -101,7 +101,7 @@ async function lay(options: Case) {
 // One pixel is 15 twips.
 const PX = 15;
 
-describe('a fixed table with a percentage width and a wider saved grid (#apex/13642)', () => {
+describe('a fixed table with a percentage width and a wider saved grid', () => {
 	it('is drawn at its saved grid, its two-word cell on one line each', async () => {
 		// Word 2007 mode (12): the share is of the column plus the outer cell margins, 0.75 * (3060 + 216) = 2457.
 		const table = await lay({});

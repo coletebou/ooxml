@@ -12,6 +12,29 @@ type Source = Pick<
 >;
 
 /**
+ * Whether every percentage-width cell, merged ones included, is the share of the saved grid that the grid columns
+ * under it add up to. A table whose rows merge a fine grid (columns narrower than the cell margins under cells of
+ * several columns) names a column's own share in no row; Word draws the grid it saved, narrow columns and all.
+ */
+function cellSharesMatchGrid(table: Source, grid: readonly number[], savedWidth: number): boolean {
+	let counted = 0;
+	for (const [index, row] of table.rows.entries()) {
+		let start = table.rowProperties?.[index]?.gridBefore ?? 0;
+		for (const cell of row) {
+			const span = cell.gridSpan ?? 1;
+			if (cell.widthPercent && cell.verticalMerge !== 'continue') {
+				if (start + span > grid.length) return false;
+				const under = grid.slice(start, start + span).reduce((sum, width) => sum + width, 0);
+				if (Math.abs(cell.widthPercent * savedWidth - under) > savedWidth / 10000 + 1) return false;
+				counted++;
+			}
+			start += span;
+		}
+	}
+	return counted > 0;
+}
+
+/**
  * The columns of a fixed-layout table whose cells have percentage widths (`w:tcW type="pct"`),
  * as Word 16 lays them out (measured, `table-word-layout` w03 and w10-w27). Percentages are of
  * the table width. With a width of its own (`w:tblW`), shares that add up to less than the whole
@@ -43,6 +66,9 @@ export function percentFixedGrid(
 		}
 	}
 	if (shares.every((share) => share === undefined)) return undefined;
+	// The grid Word saved, when every share agrees with it.
+	const saved = grid.reduce((sum, width) => sum + width, 0);
+	if (saved > 0 && cellSharesMatchGrid(table, grid, saved)) return undefined;
 	if (table.widthPercent !== undefined && table.widthPercent > 1) {
 		const savedWidth = grid.reduce((sum, width) => sum + width, 0);
 		// Word keeps the saved over-wide grid when its columns already match the cell shares
