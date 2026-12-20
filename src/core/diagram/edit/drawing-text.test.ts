@@ -42,6 +42,19 @@ describe('retextDiagramDrawingXml', () => {
 		expect(xml).toContain('<a:p><a:pPr algn="ctr"/><a:endParaRPr lang="en-US" sz="3500"/></a:p>');
 	});
 
+	it('matches a shape that breaks the node text over lines as the data text does not', () => {
+		// The data point's text reads its runs only; the drawing shows the same text with `a:br`.
+		const broken =
+			`<dsp:sp modelId="p1"><dsp:spPr/><dsp:txBody><a:bodyPr/><a:lstStyle/><a:p>` +
+			`<a:r><a:rPr lang="en-US"/><a:t>One </a:t></a:r><a:br><a:rPr lang="en-US"/></a:br>` +
+			`<a:r><a:rPr lang="en-US"/><a:t>two</a:t></a:r></a:p></dsp:txBody></dsp:sp>`;
+		const xml = retextDiagramDrawingXml(drawing(broken), data([['p1', 'n1']]), [
+			{ nodeId: 'n1', before: 'One two', after: 'Three' },
+		]);
+		expect(xml).toContain('<a:t>Three</a:t>');
+		expect(xml).not.toContain('<a:t>two</a:t>');
+	});
+
 	it('declines when another shape shows the same text, or the shape shows other text', () => {
 		const presentation = data([
 			['p1', 'n1'],

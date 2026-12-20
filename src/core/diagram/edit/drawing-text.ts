@@ -36,6 +36,12 @@ export function diagramPresentationNodes(points: readonly DiagramPoint[]): Map<s
 	return nodes;
 }
 
+/**
+ * Text compared with white space collapsed: a data point's text reads its runs only, while the
+ * drawing Office laid out from it can break the same text with `a:br` (a newline here).
+ */
+const spaced = (text: string) => text.replace(/\s+/gu, ' ').trim();
+
 interface TextShape {
 	modelId: string;
 	/** Paragraph texts joined by a newline; undefined for a shape without a text body. */
@@ -58,11 +64,15 @@ function placeChanges(
 			if (shape.text !== undefined && presentation.get(shape.modelId) === change.nodeId)
 				own.push(index);
 		});
-		if (!own.length || own.some((index) => shapes[index]!.text !== change.before)) return undefined;
-		if (change.before.trim()) {
+		const before = spaced(change.before);
+		if (!own.length || own.some((index) => spaced(shapes[index]!.text!) !== before))
+			return undefined;
+		if (before) {
 			const elsewhere = shapes.some(
 				(shape, index) =>
-					!own.includes(index) && (shape.text ?? '').split('\n').includes(change.before),
+					!own.includes(index) &&
+					(spaced(shape.text ?? '') === before ||
+						(shape.text ?? '').split('\n').some((line) => spaced(line) === before)),
 			);
 			if (elsewhere) return undefined;
 		}
