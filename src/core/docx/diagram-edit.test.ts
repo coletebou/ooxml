@@ -117,8 +117,12 @@ describe('editing SmartArt in a Word document', () => {
 			expect(await after!.file(`word/diagrams/${stem}2.xml`)!.async('string'), stem).toBe(
 				await before!.file(`word/diagrams/${stem}2.xml`)!.async('string'),
 			);
-		expect(after!.file('word/diagrams/drawing1.xml')).toBeNull();
+		// A text edit keeps the edited diagram's cached drawing, retexted.
+		expect(await after!.file('word/diagrams/drawing1.xml')!.async('string')).toContain(
+			'<a:t>Renamed</a:t>',
+		);
 		const reopened = diagramsIn((await loadDocx(saved)).model.blocks);
+		expect(reopened[0]!.rendering).toBe('cached-drawing');
 		expect(reopened[1]!.rendering).toBe('cached-drawing');
 		expect(reopened[0]!.nodes.some((candidate) => candidate.text === 'Renamed')).toBe(true);
 	});

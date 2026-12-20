@@ -205,7 +205,10 @@ test('Word saves a generated 2D cache and identifies it after reload', async ({ 
 		.first()
 		.click({ position: { x: 4, y: 4 } });
 	await openTextPane(host);
-	await lines(host).first().fill('Generated cache');
+	// A text edit alone keeps Word's cached drawing (retexted); adding a node drops it.
+	await lines(host).first().press('End');
+	await lines(host).first().press('Enter');
+	await lines(host).nth(1).fill('Generated cache');
 	const { bytes } = await savedDocument(page, 'generated-smartart.docx');
 	await reopenDocument(page, 'generated-smartart.docx', bytes);
 	await expect(diagrams(host).first()).toHaveAttribute('data-rendering', 'generated-drawing');

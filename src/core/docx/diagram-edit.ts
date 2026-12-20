@@ -4,12 +4,14 @@
 // an Insert SmartArt preset. An edit returns a new diagram (the editor keeps the old one for undo)
 // with the nodes in tree order and its cached drawing dropped: Word lays an edited diagram out
 // again from its data and layout parts and ignores a stale drawing (docs/shared/agnostic-core-plan.md),
-// so the save removes it.
+// so the save removes it. A text edit keeps a cached drawing whose shapes for the node it can
+// retext (`withNodeText`), as Word keeps its layout while text is typed.
 import {
 	applyDiagramNodeEdit,
 	createDiagramNodes,
 	diagramFormatChangeId,
 	formatDiagramSource,
+	retextDiagramDrawing,
 	type DiagramFormatChange,
 	type DiagramEditOptions,
 	type DiagramLayoutType,
@@ -74,7 +76,33 @@ export function editDocxDiagram(
 	const result = applyDiagramNodeEdit(diagram.nodes, edit, options);
 	const nodeId = result.nodeId ? { nodeId: result.nodeId } : {};
 	if (!result.changed) return { diagram, changed: false, ...nodeId };
-	return { diagram: withDiagramNodes(diagram, result.nodes), changed: true, ...nodeId };
+	const retexted = edit.kind === 'text' ? withNodeText(diagram, result.nodes, edit) : undefined;
+	return { diagram: retexted ?? withDiagramNodes(diagram, result.nodes), changed: true, ...nodeId };
+}
+
+/**
+ * Typing in a node of a diagram drawn from Office's cached drawing keeps that drawing, with the
+ * node's shapes retexted, as Word does; the save writes the same text into the drawing part
+ * (`diagram-save.ts`). Undefined when the shapes of the node cannot be told apart.
+ */
+function withNodeText(
+	diagram: DocxDiagram,
+	nodes: DocxDiagramNode[],
+	edit: { nodeId: string; text: string },
+): DocxDiagram | undefined {
+	const dataXml = diagram.layoutSource?.dataXml;
+	const before = diagram.nodes.find((node) => node.id === edit.nodeId)?.text;
+	if (
+		diagram.rendering !== 'cached-drawing' ||
+		!diagram.drawing ||
+		!dataXml ||
+		before === undefined
+	)
+		return undefined;
+	const drawing = retextDiagramDrawing(diagram.drawing, dataXml, [
+		{ nodeId: edit.nodeId, before, after: edit.text },
+	]);
+	return drawing ? { ...diagram, nodes: treeOrderDiagramNodes(nodes), drawing } : undefined;
 }
 
 /**

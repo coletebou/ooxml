@@ -291,8 +291,16 @@ export async function saveDocx(
 			import('./diagram-save'),
 			import('./diagram-cache'),
 		]);
-		if (binding) await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia);
-		await applyGeneratedDiagramCaches(zip, model.blocks, binding?.base.blocks ?? [], model.theme);
+		const kept = binding
+			? await applyDiagramEdits(zip, model.blocks, binding.base.blocks, pendingMedia)
+			: undefined;
+		await applyGeneratedDiagramCaches(
+			zip,
+			model.blocks,
+			binding?.base.blocks ?? [],
+			model.theme,
+			kept,
+		);
 	}
 	await applyHeaderFooterEdits(
 		zip,

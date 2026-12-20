@@ -4,11 +4,13 @@
 // change) while its data part is rewritten by the neutral writer and its cached drawing is dropped
 // (relationship, part and content type), because Word ignores a stale drawing and lays the diagram
 // out again (docs/shared/agnostic-core-plan.md). The run markup is written by write-diagram-drawing.ts.
+// A diagram edited only in its text keeps its cached drawing, retexted.
 import type JSZip from 'jszip';
 import {
 	writeEditedDiagramData,
 	withDiagramPictureSources,
 	diagramPictureRelationships,
+	retextDiagramDrawingXml,
 } from '../diagram/index';
 import { createOfficeGuid } from '../crypto/uuid';
 import { saveEnvironmentOf } from '../opc/reproducible';
@@ -62,16 +64,50 @@ async function dropDrawingPart(
 }
 
 /**
+ * A diagram whose nodes changed only in their text and still carries Office's cached drawing (the
+ * editor retexted its shapes, `diagram-edit.ts`) keeps that drawing part with the same text
+ * written into it. Returns false when the drawing cannot be retexted, so the caller drops it as
+ * for any other edit.
+ */
+async function retextCachedDrawing(
+	zip: JSZip,
+	diagram: DocxDiagram,
+	original: DocxDiagram,
+	dataXml: string,
+): Promise<boolean> {
+	const drawing = diagram.parts.drawing;
+	if (!drawing || !original.parts.drawing || diagram.rendering !== 'cached-drawing') return false;
+	if (drawing.partName !== original.parts.drawing.partName) return false;
+	const shape = (d: DocxDiagram) =>
+		JSON.stringify(d.nodes.map(({ id, parentId, nodeType }) => ({ id, parentId, nodeType })));
+	if (shape(diagram) !== shape(original)) return false;
+	const changes = diagram.nodes.flatMap((node, index) => {
+		const before = original.nodes[index]!.text;
+		return node.text === before ? [] : [{ nodeId: node.id, before, after: node.text }];
+	});
+	const drawingXml = await zip.file(drawing.partName)?.async('string');
+	if (!changes.length || drawingXml === undefined) return false;
+	const retexted = retextDiagramDrawingXml(drawingXml, dataXml, changes);
+	if (retexted === undefined) return false;
+	zip.file(drawing.partName, retexted);
+	return true;
+}
+
+/**
  * Writes the data parts of body diagrams whose nodes or layout changed since `baseBlocks`, and
- * drops their cached drawings. A changed layout also replaces the layout part with the definition
- * supplied in `pendingMedia` under that part's name. Unchanged diagrams are not touched.
+ * drops their cached drawings, except where only the text changed and the drawing could be
+ * retexted (the returned set holds those data parts). A changed layout also replaces the layout
+ * part with the definition supplied in `pendingMedia` under that part's name. Unchanged diagrams
+ * are not touched.
  */
 export async function applyDiagramEdits(
 	zip: JSZip,
 	blocks: Block[],
 	baseBlocks: Block[],
 	pendingMedia?: ReadonlyMap<string, PendingMediaPart>,
-): Promise<void> {
+): Promise<Set<string>> {
+	/** Data parts whose cached drawing was kept (retexted), which need no generated cache. */
+	const kept = new Set<string>();
 	const base = new Map<string, DocxDiagram>();
 	for (const diagram of diagramsIn(baseBlocks))
 		if (diagram.parts.data?.partName) base.set(diagram.parts.data.partName, diagram);
@@ -108,10 +144,13 @@ export async function applyDiagramEdits(
 			const name = diagram.parts[key]?.partName;
 			if (reformatted && name && xml) zip.file(name, xml);
 		}
+		const retexted =
+			!relaid && !reformatted && (await retextCachedDrawing(zip, diagram, original, xml));
+		if (retexted) kept.add(partName);
 		zip.file(
 			partName,
 			writeEditedDiagramData(xml, nodesOf(diagram), {
-				dropDrawingLink: true,
+				dropDrawingLink: !retexted,
 				createModelId: () => createOfficeGuid(saveEnvironmentOf(zip).ids),
 				...(diagram.colorsId ? { colorsId: diagram.colorsId } : {}),
 				...(diagram.quickStyleId ? { quickStyleId: diagram.quickStyleId } : {}),
@@ -133,6 +172,8 @@ export async function applyDiagramEdits(
 			);
 			if (rels) zip.file(relsName, rels);
 		}
-		if (drawing) await dropDrawingPart(zip, drawing.relId, drawing.partName, drawing.ownerPart);
+		if (drawing && !retexted)
+			await dropDrawingPart(zip, drawing.relId, drawing.partName, drawing.ownerPart);
 	}
+	return kept;
 }

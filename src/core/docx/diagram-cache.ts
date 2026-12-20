@@ -29,6 +29,8 @@ export async function applyGeneratedDiagramCaches(
 	blocks: Block[],
 	baseBlocks: Block[],
 	theme: ThemeCatalog | undefined,
+	/** Data parts that kept Office's cached drawing (`applyDiagramEdits`). */
+	keptDrawings: ReadonlySet<string> = new Set(),
 ): Promise<void> {
 	const base = new Map(
 		diagramsIn(baseBlocks).map((diagram) => [diagram.parts.data?.partName, diagram]),
@@ -47,6 +49,7 @@ export async function applyGeneratedDiagramCaches(
 		if (
 			!name ||
 			done.has(name) ||
+			keptDrawings.has(name) ||
 			(!diagram.inserted && (!original || semantic(diagram) === semantic(original)))
 		)
 			continue;

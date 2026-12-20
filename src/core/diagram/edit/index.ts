@@ -16,3 +16,4 @@ export * from './node-edit';
 export * from './node-tree';
 export * from './design-commands';
 export * from './format';
+export * from './drawing-text';
