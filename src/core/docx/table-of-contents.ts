@@ -282,17 +282,24 @@ export function findTableOfContents(
 	accepts: (instruction: string) => boolean = (instruction) =>
 		tocCaptionLabel(instruction) === undefined,
 ): TocLocation | undefined {
-	const stack: { code: string; block: number; run: number }[] = [];
+	// A field a tracked deletion or move removes is not the document's TOC.
+	const removed = (run: TextRun) =>
+		run.revision?.kind === 'delete' || run.revision?.kind === 'moveFrom';
+	const stack: { code: string; block: number; run: number; removed: boolean }[] = [];
 	for (let index = 0; index < blocks.length; index++) {
 		const block = blocks[index];
 		if (block?.type !== 'paragraph') continue;
 		for (const [runIndex, run] of block.runs.entries()) {
-			if (run.fieldChar === 'begin') stack.push({ code: '', block: index, run: runIndex });
-			else if (run.fieldCode !== undefined && stack.at(-1))
-				expectDefined(stack.at(-1), 'open field frame').code += run.fieldCode;
-			else if (run.fieldChar === 'end') {
+			if (run.fieldChar === 'begin')
+				stack.push({ code: '', block: index, run: runIndex, removed: removed(run) });
+			else if (run.fieldCode !== undefined && stack.at(-1)) {
+				const frame = expectDefined(stack.at(-1), 'open field frame');
+				frame.code += run.fieldCode;
+				if (removed(run)) frame.removed = true;
+			} else if (run.fieldChar === 'end') {
 				const frame = stack.pop();
-				if (!frame || fieldName(frame.code) !== 'TOC' || !accepts(frame.code)) continue;
+				if (!frame || frame.removed || fieldName(frame.code) !== 'TOC' || !accepts(frame.code))
+					continue;
 				const first = blocks[frame.block] as Paragraph;
 				return {
 					start: frame.block,

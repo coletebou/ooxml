@@ -46,9 +46,13 @@ export function pageNumberParagraph(
 	};
 }
 
+// A PAGE field a tracked deletion or move removes does not number the page.
 const hasPageField = (paragraph: Paragraph) =>
 	paragraph.runs.some(
-		(run) => /\bPAGE\b/i.test(run.field?.instr ?? '') || /\bPAGE\b/i.test(run.fieldCode ?? ''),
+		(run) =>
+			run.revision?.kind !== 'delete' &&
+			run.revision?.kind !== 'moveFrom' &&
+			(/\bPAGE\b/i.test(run.field?.instr ?? '') || /\bPAGE\b/i.test(run.fieldCode ?? '')),
 	);
 
 export function enableSlot(
