@@ -179,7 +179,7 @@ function alignVertically(
  * of the previous pass still hold the last place of each table; once a table is placed again, the
  * text after it wraps around its new place and no longer around the old one.
  */
-class PlacedFloatingTables {
+export class PlacedFloatingTables {
 	private readonly pages = new WeakMap<LayoutPageBox, { blocks: number; tables: Exclusion[] }>();
 
 	private tablesOn(page: LayoutPageBox): Exclusion[] {

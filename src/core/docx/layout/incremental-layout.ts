@@ -1,5 +1,6 @@
 import { layoutDocument } from './layout';
 import { hasFramedTableRows } from './adapt-table-floating';
+import { PlacedFloatingTables } from './page-flow';
 import { SectionFlow } from './section-flow';
 import { positionFloats } from './position-floats';
 import { settleAroundPinnedWraps, WrapPlaces } from './float-pins';
@@ -24,6 +25,7 @@ import {
 	type Exclusion,
 } from './wrap';
 import { getStoryMarginsInfo, type SectionStoryMarginInfo } from './story-margins';
+import type { FloatingTablePin } from './flow-floating-table';
 import type { PageCursor } from './page-cursor';
 import type { LayoutBlock, LayoutDocumentInput, LayoutFloat, LayoutSection } from './input';
 import type { TextMeasurer } from './measure';
@@ -334,21 +336,36 @@ function layoutGeneralSection(
 ): SectionSnapshot {
 	const startPage = pages.length;
 	const prefixPages = pages.slice();
+	// As `layoutDocument` does: the pins of negative-offset floating tables last across the float passes, and the
+	// text after a floating table wraps around where that table was placed in the same pass (`layoutSections` does
+	// both), so a section laid out here matches the full pass.
+	const pinnedFloatingTables = new Map<string, FloatingTablePin>();
+	const floatingTables = section.blocks.some((block) => block.kind === 'table' && block.floating);
 	const runOnePass = (exclusions?: ReadonlyMap<number, Exclusion[]>, plannedSection = section) => {
 		const passPages = prefixPages.slice();
 		const notes = new Set<string>();
+		const placedTables = new PlacedFloatingTables();
 		const flow = new SectionFlow(
 			plannedSection,
 			passPages,
 			measurer,
 			(message) => notes.add(message),
 			sectionIndex,
-			exclusions ? (pageIdx) => exclusions.get(pageIdx) : undefined,
+			exclusions || floatingTables
+				? (pageIdx) => {
+						const previous = exclusions?.get(pageIdx);
+						return floatingTables
+							? placedTables.exclusions(previous, passPages, pageIdx)
+							: previous;
+					}
+				: undefined,
 			undefined,
 			undefined,
 			undefined,
 			input.storyMargins,
 			input.oversizedCantSplitRow,
+			undefined,
+			pinnedFloatingTables,
 		);
 		flow.run();
 		const sectionPages = passPages.slice(startPage);
