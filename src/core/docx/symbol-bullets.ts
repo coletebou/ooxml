@@ -6,12 +6,13 @@ import { normaliseFamily } from '../text/symbol-font-names';
 /**
  * Bullet codes (the byte of U+F0xx) of each symbol font, each followed by the Unicode picture it
  * draws. Word 16's PDF names Wingdings F0FC U+2713 (the shared table, for PowerPoint, has U+2714).
+ * Wingdings F073 is a lozenge and F077 a small black diamond.
  */
 const BULLETS: Readonly<Record<string, string>> = {
 	symbol:
 		'*\u2217-\u2212\u00a7\u2663\u00a8\u2666\u00a9\u2665\u00aa\u2660\u00ab\u2194\u00ac\u2190\u00ad\u2191\u00ae\u2192\u00af\u2193\u00b7\u2022',
 	wingdings:
-		'l\u25cfn\u25a0q\u2751v\u2756\u009f\u2022\u00a1\u25cb\u00a7\u25aa\u00a8\u25fb\u00aa\u2726\u00ab\u2605\u00d8\u27a2\u00e0\u2192\u00e8\u2794\u00f0\u21e8\u00fb\u2717\u00fc\u2713\u00fd\u2612\u00fe\u2611',
+		'l\u25cfn\u25a0q\u2751s\u2b27v\u2756w\u2b25\u009f\u2022\u00a1\u25cb\u00a7\u25aa\u00a8\u25fb\u00aa\u2726\u00ab\u2605\u00d8\u27a2\u00e0\u2192\u00e8\u2794\u00f0\u21e8\u00fb\u2717\u00fc\u2713\u00fd\u2612\u00fe\u2611',
 };
 
 /** The bullets of `font` by code, or undefined for a font without a table. */
@@ -39,10 +40,16 @@ export function displayListLabel(text: string, font?: string): string {
 		const code = char.charCodeAt(0);
 		const privateUse = code >= 0xf000 && code <= 0xf0ff;
 		const byte = privateUse ? code - 0xf000 : code;
+		// A font with a table of its own does not borrow the other font's picture for a code it lacks
+		// (Symbol's minus is not a Wingdings bullet), it shows the round bullet.
 		out +=
 			own?.get(byte) ??
 			(privateUse
-				? (symbolBullets('Wingdings')!.get(byte) ?? symbolBullets('Symbol')!.get(byte) ?? '\u2022')
+				? own
+					? '\u2022'
+					: (symbolBullets('Wingdings')!.get(byte) ??
+						symbolBullets('Symbol')!.get(byte) ??
+						'\u2022')
 				: soleSoftHyphen
 					? '-'
 					: char);

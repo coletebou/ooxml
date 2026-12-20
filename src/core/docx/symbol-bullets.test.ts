@@ -22,6 +22,34 @@ describe('displayListLabel', () => {
 	});
 });
 
+describe('Symbol and Wingdings bullet labels', () => {
+	it('draws the Wingdings diamonds Word draws', () => {
+		expect(displayListLabel('\uf077', 'Wingdings')).toBe('\u2b25');
+		expect(displayListLabel('\uf073', 'Wingdings')).toBe('\u2b27');
+	});
+
+	it('draws the Wingdings diamonds when the label has no font of its own', () => {
+		expect(displayListLabel('\uf077')).toBe('\u2b25');
+	});
+
+	it('draws Symbol F02D as a minus sign and F0A8 as a diamond suit', () => {
+		expect(displayListLabel('\uf02d', 'Symbol')).toBe('\u2212');
+		expect(displayListLabel('\uf0a8', 'Symbol')).toBe('\u2666');
+	});
+
+	it('keeps the glyphs already mapped, in either font', () => {
+		expect(displayListLabel('\uf0b7', 'Symbol')).toBe('\u2022');
+		expect(displayListLabel('\uf0a7', 'Wingdings')).toBe('\u25aa');
+		expect(displayListLabel('\uf0d8', 'Wingdings')).toBe('\u27a2');
+		expect(displayListLabel('\uf0a7', 'Wingdings')).toBe('\u25aa');
+	});
+
+	it('keeps a round bullet for a code point the font does not know, and plain text as it is', () => {
+		expect(displayListLabel('\uf02d', 'Wingdings')).toBe('\u2022');
+		expect(displayListLabel('1.', 'Symbol')).toBe('1.');
+	});
+});
+
 describe('symbolBulletWidthEm', () => {
 	it("gives Symbol's bullets the widths of Word's PDFs, as code or picture", () => {
 		expect(symbolBulletWidthEm('\u2022', 'Symbol')).toBeCloseTo(0.46, 3);
