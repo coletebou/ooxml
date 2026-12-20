@@ -42,6 +42,7 @@ import {
 	suppressesContextualSpacing,
 } from '../contextual-spacing';
 import { isEmptyParagraph } from '../paragraph-content';
+import { namesOnlyItsStyle } from './merge-mark';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
 import { NO_TWIPS, ptToPx } from './units';
@@ -531,9 +532,8 @@ export function adaptTable(
 					cell.verticalMerge === 'continue' &&
 					blocks.length === 1 &&
 					first?.type === 'paragraph' &&
-					!first.sourceParagraphPropertiesXml &&
-					!first.restoredParagraphPropertiesXml &&
-					!first.style &&
+					namesOnlyItsStyle(first.sourceParagraphPropertiesXml) &&
+					namesOnlyItsStyle(first.restoredParagraphPropertiesXml) &&
 					first.lineSpacingTwips === undefined &&
 					first.spacingBeforeTwips === undefined &&
 					first.spacingAfterTwips === undefined &&
@@ -541,7 +541,13 @@ export function adaptTable(
 					!first.spacingAfterAuto &&
 					isEmptyParagraph(first) &&
 					first.runs.length <= 1 &&
-					first.runs.every((run) => Object.keys(run).length === 1 && run.text === '');
+					first.runs.every(
+						(run) =>
+							run.text === '' &&
+							run.fontSize === undefined &&
+							run.fontSizeComplexScript === undefined &&
+							run.positionHalfPoints === undefined,
+					);
 				const adaptCellParagraph = (paragraph: Paragraph): LayoutParagraph => {
 					// An exact-height cell starts its first paragraph without automatic space above it.
 					const suppressAutoBefore = layout.heightRule === 'exact' && first?.id === paragraph.id;
