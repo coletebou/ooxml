@@ -7,6 +7,8 @@ import type { RowLayout } from './table-layout';
 import type { PageCursor } from './page-cursor';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import { cellParagraphs } from './table-cell-layout';
+import { widowControlEnabled } from './keep-rules';
+import { paragraphWidowCut } from './table-widow-cuts';
 interface RowReference {
 	note: LayoutFootnoteBox;
 	bottom: number;
@@ -70,6 +72,8 @@ function prefix(
 }
 export class TableFootnotes {
 	private readonly paragraphs = new Map<string, LayoutParagraph>();
+	/** The cell paragraphs that keep widow and orphan control (Word's default), by id. */
+	private readonly widowParagraphs = new Set<string>();
 	private readonly stories = new Map<string, string>();
 	private readonly placed = new Set<string>();
 	private readonly fragment = new Map<string, RowReference>();
@@ -82,8 +86,10 @@ export class TableFootnotes {
 		for (const row of table.rows) {
 			const measured = measuredNoteReferences(row.cells.flatMap(cellParagraphs));
 			for (const cell of row.cells) {
-				for (const paragraph of cellParagraphs(cell))
+				for (const paragraph of cellParagraphs(cell)) {
 					if (paragraph.footnotes?.length) this.paragraphs.set(paragraph.id, paragraph);
+					if (widowControlEnabled(paragraph.widowControl)) this.widowParagraphs.add(paragraph.id);
+				}
 				for (const [id, group] of (measured ? independentNoteStories(cell) : undefined) ?? []) {
 					this.stories.set(id, group);
 				}
@@ -174,6 +180,26 @@ export class TableFootnotes {
 			),
 		);
 	}
+	/**
+	 * Lowers each cell's cut so that widow and orphan control holds in its paragraphs, as `widowControlCellCuts` does
+	 * for a table without notes: a cell moves only the lines the rule moves, and keeps its first line on the page.
+	 * Cells whose paragraphs resume independently (`stories`) are cut by their own limits.
+	 */
+	private keepWidows(row: RowLayout, cellCuts: readonly number[]): number[] {
+		return cellCuts.map((limit, index) => {
+			const cell = row.cells[index]!;
+			const padding = row.cellPadding?.[index]?.bottom ?? 0;
+			let lowest = limit;
+			for (const box of cell) {
+				if (!this.widowParagraphs.has(box.blockId) || this.stories.has(box.blockId)) continue;
+				const at = paragraphWidowCut(box, limit - padding);
+				if (at !== undefined) lowest = Math.min(lowest, at + padding);
+			}
+			const first = cell[0]?.lines[0];
+			const firstBottom = cell[0] && first ? cell[0].yPx + first.yPx + first.heightPx + padding : 0;
+			return lowest >= firstBottom ? lowest : limit;
+		});
+	}
 	/** Largest complete prefix that keeps each new marker with available note content. */
 	choose(
 		row: RowLayout,
@@ -233,19 +259,22 @@ export class TableFootnotes {
 					// A delayed marker constrains its own cell; neighboring cells without references
 					// can consume the remaining row space (native padded split-row behavior).
 					const space = this.cursor.remainingHeightPx() - this.height();
-					const cellCuts = row.cells.map((cell, index) =>
-						independent
-							? this.storyCut(
-									pending,
-									cell,
-									row.cellPadding?.[index]?.bottom ?? 0,
-									cut,
-									space,
-									included,
-								)
-							: cell.some((box) => this.paragraphs.has(box.blockId))
-								? cut
-								: space,
+					const cellCuts = this.keepWidows(
+						row,
+						row.cells.map((cell, index) =>
+							independent
+								? this.storyCut(
+										pending,
+										cell,
+										row.cellPadding?.[index]?.bottom ?? 0,
+										cut,
+										space,
+										included,
+									)
+								: cell.some((box) => this.paragraphs.has(box.blockId))
+									? cut
+									: space,
+						),
 					);
 					const paragraphCuts = new Map<string, number>();
 					for (const [index, cell] of row.cells.entries()) {
