@@ -19,7 +19,7 @@
 		"package/ooxml-core/docx": 702464,
 		"package/ooxml-core/docx/content-controls": 43008,
 		"package/ooxml-core/docx/embedded": 198656,
-		"package/ooxml-core/docx/layout": 662528,
+		"package/ooxml-core/docx/layout": 684032,
 		"package/ooxml-core/docx/load": 551936,
 		"package/ooxml-core/docx/mail-merge": 71680,
 		"package/ooxml-core/docx/pdf-convert": 96256,
