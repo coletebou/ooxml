@@ -120,12 +120,24 @@ export function percentFixedGrid(
 	}
 	// Shares of a table sized only by percentages that add up to less than the whole grow in
 	// proportion; shares past the whole run out left to right.
-	const grow = allPercent && shareSum < 1 ? 1 / shareSum : 1;
+	// The same for a table with a width of its own whose other columns keep their grid width (the cells of 0
+	// percent): the shares that leave part of the table empty grow into the room those columns leave, as Word draws
+	// a table whose tracked grid change left stale shares (well under the whole in all) beside a grid filling the table.
+	const mixedFill =
+		own !== undefined && !allPercent && shareSum > 0 && shareSum * own < room - 1
+			? room / (shareSum * own)
+			: 1;
+	const grow = allPercent && shareSum < 1 ? 1 / shareSum : mixedFill;
 	shares.forEach((share, index) => {
 		if (share === undefined) return;
 		const width = Math.max(0, Math.min(share * grow * total, room));
 		room -= width;
 		widths[index] = width;
 	});
-	return widths.map((width) => Math.max(narrowest, Math.round(width)));
+	// The columns that keep their saved width in a table with stale shares stay as narrow as Word saved them.
+	return widths.map((width, index) =>
+		mixedFill !== 1 && shares[index] === undefined
+			? Math.round(width)
+			: Math.max(narrowest, Math.round(width)),
+	);
 }
