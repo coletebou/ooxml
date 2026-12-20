@@ -191,7 +191,8 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 				const symbolEm = symbolBulletWidthEm(text, font.family);
 				if (symbolEm !== undefined) return symbolEm * font.sizePx;
 			}
-			const kerning = font.kerning ?? 'auto';
+			// A font with no kerning mode is measured unkerned, as Word lays out text without w:kern.
+			const kerning = font.kerning ?? 'none';
 			const ligatures = font.ligatures ?? 'auto';
 			if (!options.drawnWidths) {
 				// Width per px is independent of sizePx, so caching it reuses measurements across sizes.

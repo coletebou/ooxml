@@ -74,7 +74,8 @@ describe('advanced font line layout', () => {
 		});
 		expect(fontOf({ text: 'AV', fontSizePt: 11, kerningThresholdPt: 12 }).kerning).toBe('none');
 		expect(fontOf({ text: 'AV', fontSizePt: 24, kerningThresholdPt: 0 }).kerning).toBe('none');
-		expect(fontOf({ text: 'AV', fontSizePt: 12 }).kerning).toBeUndefined();
+		// Without w:kern Word does not kern, so neither does layout (it used to leave this to the browser).
+		expect(fontOf({ text: 'AV', fontSizePt: 12 }).kerning).toBe('none');
 	});
 
 	it('raises and lowers full-size fragments around a shared baseline', () => {

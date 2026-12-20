@@ -44,13 +44,9 @@ export function fontOf(run: LayoutRun): LayoutFontSpec {
 	if (run.smallCaps !== undefined) spec.smallCaps = run.smallCaps;
 	if (run.fontFallback !== undefined) spec.fallback = run.fontFallback;
 	if (run.rtl) spec.complexScript = true;
-	if (run.kerningThresholdPt !== undefined) {
-		spec.kerning =
-			run.kerningThresholdPt > 0 &&
-			(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) >= run.kerningThresholdPt
-				? 'normal'
-				: 'none';
-	}
+	// Word kerns only text whose run turns kerning on (w:kern) at or above its threshold; without
+	// w:kern it lays text out unkerned, so the measurer is not left to the browser's kerning default.
+	spec.kerning = kerningMode(run.kerningThresholdPt, run.fontSizePt) ?? 'none';
 	return spec;
 }
 

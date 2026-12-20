@@ -113,6 +113,8 @@
 		Carlito,
 		Arial,
 		sans-serif;
+	/* Word kerns only runs that turn kerning on (w:kern); their own style says so. */
+	font-kerning: none;
 	/* Word joins no ligatures unless a run asks for them (w14:ligatures). */
 	font-variant-ligatures: none;
 	zoom: var(--dve-zoom, 1);
@@ -327,6 +329,8 @@
 		10pt/1.35 Calibri,
 		Arial,
 		sans-serif;
+	/* Unkerned and without ligatures, as the paper is (the font shorthand resets both). */
+	font-kerning: none;
 	font-variant-ligatures: none;
 }
 .dve-header {
@@ -357,6 +361,8 @@
 		10pt/1.35 Calibri,
 		Arial,
 		sans-serif;
+	/* Unkerned and without ligatures, as the paper is (the font shorthand resets both). */
+	font-kerning: none;
 	font-variant-ligatures: none;
 }
 .dve-notes-heading {

@@ -9,7 +9,7 @@ import {
 	fontMetrics,
 	footnoteTrailingPx,
 	DEFAULT_FONT_FAMILY,
-	DEFAULT_FONT_SIZE_PT,
+	kerningMode,
 	runFontSizePt,
 	type LayoutBlockBox,
 	type LayoutLine,
@@ -161,12 +161,8 @@ function styleFragment(
 	}
 	if (fragment.characterSpacingPx !== undefined)
 		el.style.letterSpacing = `${fragment.characterSpacingPx / scale}px`;
-	if (fragment.kerningThresholdPt !== undefined)
-		el.style.fontKerning =
-			fragment.kerningThresholdPt > 0 &&
-			(fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) >= fragment.kerningThresholdPt
-				? 'normal'
-				: 'none';
+	// Drawn as it was measured: kerned only at or above a w:kern threshold.
+	el.style.fontKerning = kerningMode(fragment.kerningThresholdPt, fragment.fontSizePt) ?? 'none';
 	// The layout places each fragment's box so its baseline sits on the line's baseline.
 	if (fragment.topPx !== undefined) el.style.top = `${fragment.topPx}px`;
 	if (fragment.boxHeightPx !== undefined) {

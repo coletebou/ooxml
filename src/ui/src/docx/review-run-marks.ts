@@ -15,8 +15,8 @@ const FORMAT_MARKS = [
 	'font',
 	'runProperties',
 ] as const;
-const NEUTRAL_FORMAT =
-	'font:inherit;color:inherit;background-color:transparent;text-decoration:none;text-transform:none;font-variant-caps:normal;letter-spacing:normal;vertical-align:baseline;position:static;top:auto;opacity:1;font-kerning:auto';
+export const NEUTRAL_FORMAT =
+	'font:inherit;color:inherit;background-color:transparent;text-decoration:none;text-transform:none;font-variant-caps:normal;letter-spacing:normal;vertical-align:baseline;position:static;top:auto;opacity:1;font-kerning:inherit';
 
 /**
  * In Original mode, direct marks keep their document identity but defer their appearance to
