@@ -1,3 +1,4 @@
+import { automaticTextColor } from '../../color/contrast';
 import { groupedBorderSides, type ParagraphBorderJoin } from '../paragraph-border-groups';
 import { isPercentageShading, percentageShadingColor } from '../percentage-shading';
 // Visual rendering helpers for table/cell borders, shading and layout.
@@ -19,6 +20,17 @@ interface Borders {
 }
 
 const NONE_STYLES = new Set(['none', 'nil']);
+
+/**
+ * The color of automatic text on a shading in Draft view. Word draws it white on a dark fill (as
+ * `automaticTextColor` measures it); on a light one the page's text color stays, so this is
+ * undefined. Accepts `#RRGGBB` or `RRGGBB`.
+ */
+export function shadingTextColor(fill: unknown): string | undefined {
+	if (typeof fill !== 'string' || !/^#?[0-9a-f]{6}$/i.test(fill)) return undefined;
+	return automaticTextColor(fill) === '#ffffff' ? '#ffffff' : undefined;
+}
+
 function cssBorderStyle(style: string | undefined): string {
 	if (!style || NONE_STYLES.has(style)) return 'none';
 	if (style === 'double') return 'double';
@@ -166,6 +178,7 @@ export function tableCellStyle(attrs: Record<string, unknown>): string {
 		// or an auto-fit grid of narrow columns runs past the paper (#713).
 		twipsPx(attrs.widthTwips) && `min-width:min(44px, ${twipsPx(attrs.widthTwips)})`,
 		typeof attrs.shadingFill === 'string' && `background-color:${attrs.shadingFill}`,
+		shadingTextColor(attrs.shadingFill) && `color:${shadingTextColor(attrs.shadingFill)}`,
 		...(['top', 'bottom', 'left', 'right'] as const).map(
 			(side) =>
 				borders &&
@@ -240,6 +253,8 @@ export function paragraphBoxCss(
 	);
 	if (typeof shadingFill === 'string' && /^#?[0-9a-f]{6}$/i.test(shadingFill))
 		css.push(`background-color:#${shadingFill.replace(/^#/, '')}`);
+	const text = shadingTextColor(shadingFill);
+	if (text) css.push(`color:${text}`);
 	return css;
 }
 
