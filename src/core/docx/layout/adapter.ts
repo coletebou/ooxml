@@ -14,6 +14,7 @@ import type {
 	Paragraph,
 	RunFormatting,
 	SectionProperties,
+	Table,
 	TextRun,
 	Twips,
 } from '../index';
@@ -86,6 +87,7 @@ import { fontOf } from './paragraph-tokens';
 import { fitTextRuns } from './fit-text';
 import { eastAsianRuns } from './east-asian';
 import { adaptTable, border, suppressTableStartSpacing } from './adapt-table';
+import { withoutHiddenRows } from './hidden-rows';
 import {
 	adaptBlockContentControlTags,
 	adaptContentControlTags,
@@ -726,7 +728,8 @@ export function adaptDocumentModel(
 			adapted.mergeField = true;
 		if (name === 'PAGE' || name === 'NUMPAGES' || name === 'SECTIONPAGES') adapted.pageField = true;
 		if (run.noteReference?.kind === 'footnote') adapted.footnoteReferenceId = run.noteReference.id;
-		if (object) adapted.object = object;
+		// A picture in hidden text is not drawn and takes no room either.
+		if (object && !(image && formatting.vanish)) adapted.object = object;
 		const bold = complex ? (formatting.boldComplexScript ?? false) : formatting.bold;
 		if (bold !== undefined) adapted.bold = bold;
 		const italic = complex ? (formatting.italicComplexScript ?? false) : formatting.italic;
@@ -1088,7 +1091,9 @@ export function adaptDocumentModel(
 			model.theme,
 			textBoxes,
 			honoursLayoutInCell(compatibility),
-			(run) => isRunHiddenForReview(run, reviewMode),
+			(run) =>
+				isRunHiddenForReview(run, reviewMode) ||
+				effective(run, paragraph.style).formatting.vanish === true,
 			options.chartMeasurer,
 			options.shortDateFormat,
 			reviewMode === 'all' ? (run) => inlineRevisionStyle(run.revision) : undefined,
@@ -1227,6 +1232,15 @@ export function adaptDocumentModel(
 		if (betweenBorder) betweenBorders.set(coloured, betweenBorder);
 		return coloured;
 	}
+	/** A paragraph of hidden text, its mark included: a row of them marked hidden takes no room. */
+	const hiddenParagraph = (paragraph: Paragraph) =>
+		effective(paragraphMarkRun(paragraph), paragraph.style).formatting.vanish === true &&
+		paragraph.runs.every(
+			(run) =>
+				isRunHiddenForReview(run, reviewMode) ||
+				effective(run, paragraph.style).formatting.vanish === true,
+		);
+	const visibleTable = (table: Table) => withoutHiddenRows(table, hiddenParagraph);
 	function adaptBlock(block: Block): LayoutBlock {
 		if (sessionCache) {
 			const label = block.type === 'paragraph' ? labels.get(block.id) : undefined;
@@ -1282,7 +1296,13 @@ export function adaptDocumentModel(
 			reportOnce(
 				'Nested tables are projected as read-only cell paragraphs in Print Layout; vertical merge and repeated header geometry are not rendered.',
 			);
-		return adaptTable(block, model, adaptParagraph, undefined, betweenBorders);
+		return adaptTable(
+			visibleTable(block) ?? block,
+			model,
+			adaptParagraph,
+			undefined,
+			betweenBorders,
+		);
 	}
 
 	function adaptNoteBlock(block: Block, markLabel: string): LayoutBlock {
@@ -1332,6 +1352,10 @@ export function adaptDocumentModel(
 		...endnotes.flatMap((group) => group.blocks),
 	];
 	const hiddenDropped = joinHiddenMarkParagraphs(model.blocks, blocks);
+	// A table whose rows are all left out as hidden takes no room.
+	model.blocks.forEach((source, index) => {
+		if (source.type === 'table' && !visibleTable(source)) hiddenDropped.add(blocks[index]!);
+	});
 	groupParagraphBorders(blocks, betweenBorders, hiddenDropped);
 	const folded = foldDropCaps(model.blocks, blocks);
 	if (folded.size) reportOnce(DROP_CAP_NOTE);

@@ -43,8 +43,9 @@ function floatArtwork(
  * `wp:positionV` placement; with `textBoxes`, text boxes laid out by the page engine.
  * `pageInCells`: `layoutInCell="0"` puts an object anchored in a table cell on the page (before
  * compatibility mode 15; later modes lay every such object out in its cell). `hidden` runs (those
- * a review display mode hides) have no float but still count in the source offsets, as the laid-out
- * lines count them. `reviewStyle` marks a drawing inside a tracked change (All Markup).
+ * a review display mode or hidden text hides) have no float but still count in the source offsets, as
+ * the laid-out lines count them, and keep their place in the float index. `reviewStyle` marks a
+ * drawing inside a tracked change (All Markup).
  */
 export function paragraphFloats(
 	paragraph: Paragraph,
@@ -58,12 +59,12 @@ export function paragraphFloats(
 ): LayoutFloat[] {
 	const floats: LayoutFloat[] = [];
 	let sourceOffset = 0;
+	let count = 0;
 	for (const run of paragraph.runs) {
 		const image = run.image;
 		const offset = sourceOffset;
 		sourceOffset += reviewSourceLength(run);
 		if (
-			hidden?.(run) ||
 			!image?.anchored ||
 			image.watermark ||
 			image.pictureWatermark ||
@@ -75,6 +76,10 @@ export function paragraphFloats(
 				!image.legacyInk)
 		)
 			continue;
+		// A hidden float takes its place in the index, which counts the floats in run order the way the
+		// editor finds them, so the floats after it keep their own picture.
+		const index = count++;
+		if (hidden?.(run)) continue;
 		const placement = image.placement;
 		let relativeSize = placement?.relativeSize;
 		const content = image.textBoxContent;
@@ -96,7 +101,7 @@ export function paragraphFloats(
 						)
 				: undefined;
 		floats.push({
-			index: floats.length,
+			index,
 			sourceOffset: offset,
 			...(placement?.relativeHeight !== undefined
 				? { relativeHeight: placement.relativeHeight }
