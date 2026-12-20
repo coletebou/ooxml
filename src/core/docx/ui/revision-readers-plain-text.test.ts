@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Schema } from 'prosemirror-model';
 import { markSpecs } from './schema-marks';
+import { pageBreakNodeSpec } from './break-note-schema';
 import { collectRevisionRanges } from './review-commands';
 import { formattingRevision } from './review-formatting';
 import { inlineTextRevision } from './review-inline-revisions';
@@ -25,6 +26,7 @@ const schema = new Schema({
 		doc: { content: 'paragraph+' },
 		paragraph: { content: 'inline*', group: 'block' },
 		text: { group: 'inline' },
+		pageBreak: pageBreakNodeSpec,
 	},
 	marks: markSpecs,
 });
@@ -51,6 +53,27 @@ describe('revision readers on plain text', () => {
 		expect(inlineTextRevision(plain)).toBeUndefined();
 		expect(inlineTextRevision(bold)).toBeUndefined();
 		expect(built.runs).toBe(0);
+	});
+
+	it('read no run for kept run properties or an atom that hold no revision', () => {
+		built.runs = 0;
+		const caps = schema.text('caps', [mark('runProperties', { props: { caps: true } })]);
+		const stop = schema.nodes.pageBreak!.create({ kind: 'page', format: '{"caps":true}' });
+		expect(formattingRevision(caps)).toBeUndefined();
+		expect(inlineTextRevision(caps)).toBeUndefined();
+		expect(formattingRevision(stop)).toBeUndefined();
+		expect(inlineTextRevision(stop)).toBeUndefined();
+		expect(built.runs).toBe(0);
+	});
+
+	it('read the run of an atom whose format holds a formatting revision', () => {
+		built.runs = 0;
+		const format = JSON.stringify({
+			formatRevision: { kind: 'formatChange', author: 'Bo', id: 'f2' },
+		});
+		const stop = schema.nodes.pageBreak!.create({ kind: 'page', format });
+		expect(formattingRevision(stop)).toMatchObject({ kind: 'formatChange', author: 'Bo' });
+		expect(built.runs).toBeGreaterThan(0);
 	});
 
 	it('list the changes of a document without reading a plain paragraph', () => {

@@ -412,17 +412,24 @@ function inkAttr(text: string): DocxInk {
 	return ink;
 }
 
-/** The marks that put a tracked change on a text run: insertion, deletion, or kept run properties. */
+/** The marks that put a tracked change on a run: insertion, deletion, or kept run properties. */
 const REVISION_MARKS: ReadonlySet<string> = new Set(['insertion', 'deletion', 'runProperties']);
 
 /**
- * Whether `node` can hold a tracked change in its run. Plain text with none of the revision marks has
- * no `revision` or `formatRevision`, so a pass that reads only revisions (the review display, the
- * change list) can skip building its run; an atom keeps its history in its own attributes and always
- * may.
+ * Whether `node` can hold a tracked change in its run. A run gets its `revision` or `formatRevision`
+ * from an insertion or deletion mark, or from a `revision` or `formatRevision` key of the kept run
+ * properties (the `runProperties` mark, or an atom's `format` attribute), and from nothing else. A
+ * pass that reads only revisions (the review display, the change list) can skip the node when none of
+ * those is there. Most kept run properties (caps, spacing, hidden text) are not revisions.
  */
 export function mayCarryRevision(node: ProseMirrorNode): boolean {
-	if (!node.isText) return true;
-	for (const mark of node.marks) if (REVISION_MARKS.has(mark.type.name)) return true;
-	return false;
+	for (const mark of node.marks) {
+		if (!REVISION_MARKS.has(mark.type.name)) continue;
+		if (mark.type.name !== 'runProperties') return true;
+		const props = mark.attrs.props as object | null;
+		if (props && ('revision' in props || 'formatRevision' in props)) return true;
+	}
+	if (node.isText) return false;
+	const format = node.attrs.format;
+	return typeof format === 'string' && format.includes('evision');
 }
