@@ -226,6 +226,31 @@ function textBaseline(
 	return (fragment.boxHeightPx - ascent - descent) / 2 + ascent;
 }
 
+/**
+ * The run shading behind an inline object: the object's full box, the room its effect extent keeps
+ * around it included (the frame carries the left, right and bottom room, and the top room is in the
+ * fragment's top), behind the object, never hit.
+ */
+function objectShading(fragment: LayoutLine['fragments'][number]): HTMLElement {
+	const el = document.createElement('span');
+	el.className = 'dve-print-object-shading';
+	el.setAttribute('aria-hidden', 'true');
+	const object = fragment.object;
+	const frame = object?.inlinePictureFrame;
+	const room = frame ?? { left: 0, top: 0, right: 0, bottom: 0 };
+	// A picture turned a quarter that keeps an effect extent is laid out sideways (see inlinePictureFrame).
+	const width = frame?.sideways ? object!.heightPx : (object?.widthPx ?? fragment.widthPx);
+	const height = frame?.sideways ? object!.widthPx : (object?.heightPx ?? 0);
+	el.style.position = 'absolute';
+	el.style.left = `${fragment.xPx}px`;
+	el.style.top = `${(fragment.topPx ?? 0) - room.top}px`;
+	el.style.width = `${width + room.left + room.right}px`;
+	el.style.height = `${height + room.top + room.bottom}px`;
+	el.style.backgroundColor = fragment.background ?? '';
+	el.style.pointerEvents = 'none';
+	return el;
+}
+
 function renderLine(
 	line: LayoutLine,
 	blockId: string,
@@ -255,6 +280,9 @@ function renderLine(
 	for (const fragment of line.fragments) {
 		if (fragment.object) {
 			const { object } = fragment;
+			// A shaded run's shading sits behind its inline object, over the whole box (the effect extent
+			// included), as Word paints it. A check box takes the shading as its own background, below.
+			if (fragment.background && !object.formCheckbox) lineEl.append(objectShading(fragment));
 			const frame = object.inlinePictureFrame;
 			const shift = frame?.sideways ? (object.widthPx - object.heightPx) / 2 : 0;
 			const left = fragment.xPx + (frame?.left ?? 0) - shift;
