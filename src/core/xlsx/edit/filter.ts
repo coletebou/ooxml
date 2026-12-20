@@ -7,7 +7,7 @@ import type { EditScope, SheetPart } from './history';
 import { compileAutoFilter, setRowFiltered, type FilterEvalOptions } from '../filter-rows';
 import { createConditionalFormatEvaluator } from '../layout/cf-evaluator';
 import { applyTableFilter, tableFilterBounds } from '../slicer/table-filter';
-import { sortRows } from './sort';
+import { sortRows, sortedRanges } from './sort';
 import { reapplySavedSort, savedSortAt } from './sort-reapply';
 import { reapplyNamedView, sortNamedView, updateActiveView } from './named-views';
 import { moveViewFilter } from './shift-named-views';
@@ -254,7 +254,9 @@ export function sortByColumn(ctx: EditContext, s: number, col: number, descendin
 	const parts: SheetPart[] = [];
 	if (sheet.comments.length) parts.push('comments');
 	if (sheet.hyperlinks.length) parts.push('hyperlinks');
-	const scopes: EditScope[] = [{ kind: 'cells', sheet: s, ranges: [range] }];
+	const scopes: EditScope[] = [
+		{ kind: 'cells', sheet: s, ranges: sortedRanges(sheet, range, target.header) },
+	];
 	if (parts.length) scopes.push({ kind: 'parts', sheet: s, parts });
 	ctx.run(
 		descending ? 'Sort Z to A' : 'Sort A to Z',

@@ -32,6 +32,34 @@ interface Unit {
 }
 
 /**
+ * The first and last line a sort of `range` reorders. A sort with at most one line (`last <= first`)
+ * writes nothing, so the edit guards that look at what an edit writes (part of an array, a dynamic
+ * array's cells) have nothing to refuse: a one-row filter body sorts to itself.
+ */
+export function sortSpan(
+	sheet: Worksheet,
+	range: CellRange,
+	hasHeader: boolean,
+	across = false,
+): [number, number] {
+	const used = usedRange(sheet);
+	const [lo, hi] = across ? [range.start.col, range.end.col] : [range.start.row, range.end.row];
+	const last = Math.min(hi, (across ? used?.end.col : used?.end.row) ?? lo);
+	return [hasHeader ? lo + 1 : lo, last];
+}
+
+/** The ranges a sort of `range` can write: none when it has at most one line to reorder. */
+export function sortedRanges(
+	sheet: Worksheet,
+	range: CellRange,
+	hasHeader: boolean,
+	across = false,
+): CellRange[] {
+	const [first, last] = sortSpan(sheet, range, hasHeader, across);
+	return last <= first ? [] : [range];
+}
+
+/**
  * Sorts the visible rows of `range` in place (hidden rows stay put), or its columns when
  * `options.leftToRight`; `hasHeader` keeps the first row (or column) out of the sort.
  */
@@ -46,12 +74,8 @@ export function sortRows(
 	if (sheet.activeNamedView) throw new Error(UNSUPPORTED_VIEW);
 	const across = !!options.leftToRight;
 	const r = normalizeRange(range);
-	const used = usedRange(sheet);
-	const [lo, hi, otherLo, otherHi] = across
-		? [r.start.col, r.end.col, r.start.row, r.end.row]
-		: [r.start.row, r.end.row, r.start.col, r.end.col];
-	const last = Math.min(hi, (across ? used?.end.col : used?.end.row) ?? lo);
-	const first = hasHeader ? lo + 1 : lo;
+	const [otherLo, otherHi] = across ? [r.start.row, r.end.row] : [r.start.col, r.end.col];
+	const [first, last] = sortSpan(sheet, r, hasHeader, across);
 	if (last <= first) return;
 	const dataArea = across
 		? cellRange(otherLo, first, otherHi, last)
@@ -263,7 +287,7 @@ export function sortRange(
 	if (sheet.comments.length) parts.push('comments');
 	if (sheet.hyperlinks.length) parts.push('hyperlinks');
 	const scopes: EditScope[] = [
-		{ kind: 'cells', sheet: s, ranges: [r] },
+		{ kind: 'cells', sheet: s, ranges: sortedRanges(sheet, r, hasHeader, !!options.leftToRight) },
 		{ kind: 'parts', sheet: s, parts },
 	];
 	ctx.run(
