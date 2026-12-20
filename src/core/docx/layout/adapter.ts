@@ -812,6 +812,7 @@ export function adaptDocumentModel(
 		if (formatting.strike || formatting.doubleStrike) adapted.strike = true;
 		if (formatting.doubleStrike && !formatting.strike) adapted.doubleStrike = true;
 		if (run.break) adapted.breakAfter = run.break;
+		if (run.breakClear) adapted.breakClear = run.breakClear;
 		if (script) adapted.script = script;
 		if (run.bidiControls?.length) adapted.bidiControls = run.bidiControls;
 		if (run.rtl) adapted.rtl = true;

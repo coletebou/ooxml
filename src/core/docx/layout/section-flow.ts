@@ -27,6 +27,7 @@ import type {
 import type { LayoutColumnBox, LayoutFootnoteBox, LayoutLine, LayoutPageBox } from './result';
 import { floatExclusion, lineBoxesFor, type Exclusion } from './wrap';
 import { pageFrames, paragraphStartWraps, placeInFrames } from './floats';
+import { clearedGapAfterBreak } from './break-clear';
 import { expectDefined } from '../expect-defined';
 import { tokenPosition, type TokenPosition } from './text-breaks';
 
@@ -704,6 +705,14 @@ export class SectionFlow {
 					),
 			);
 		const result = wrapped();
+		const cleared = clearedGapAfterBreak(block.runs, result.lines, exclusions, topPx);
+		if (cleared)
+			return wrapped({
+				yPx: cleared.lineYPx,
+				heightPx: cleared.heightPx,
+				useSide: false,
+				clearedGap: cleared.gapPx,
+			});
 		const last = result.lines.at(-1);
 		if (!tables.length || !(afterPx > 0) || !last) return result;
 		if (last.gapBeforePx) {

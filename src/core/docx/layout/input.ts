@@ -49,6 +49,8 @@ export interface LayoutRun extends NumberTypography {
 	positionPx?: number;
 	/** A hard page/column break placed immediately after this run's text. */
 	breakAfter?: 'page' | 'column';
+	/** `w:br/@w:clear` of a line break run (`text` is its `\n`): the text restarts past floating objects. */
+	breakClear?: 'left' | 'right' | 'all';
 	/** An inline picture: occupies its size on the line (`text` is empty). */
 	object?: LayoutObject;
 	/** Generated text (a list label) that is not part of the paragraph's own characters. */
