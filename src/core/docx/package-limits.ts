@@ -4,6 +4,11 @@ import type { ZipLimits } from '../opc/zip-limits';
  * Size limits a DOCX package is read and saved under; each field left out keeps its default. The
  * defaults guard against zip bombs and runaway memory use; a host that expects very large
  * documents raises them explicitly.
+ *
+ * A document with many large metafile drawings can unpack to more than 200 MiB from a file a tenth
+ * of that size, and Word opens it, so the default unpacked total sits above that. The streaming
+ * guard counts the bytes each part actually inflates to against it, each part once (a part read
+ * again is not counted), so it stays the memory bound.
  */
 export interface DocxLoadLimits {
 	/** Largest accepted package, compressed (default 50 MiB). */
@@ -12,7 +17,7 @@ export interface DocxLoadLimits {
 	maxParts?: number;
 	/** Largest inflated size of one part (default 200 MiB). */
 	maxPartBytes?: number;
-	/** Largest total inflated size of all parts (default 200 MiB). */
+	/** Largest total inflated size of all parts (default 256 MiB). */
 	maxTotalBytes?: number;
 	/** Largest `word/document.xml`, inflated (default 25 MiB). */
 	maxDocumentPartBytes?: number;
@@ -23,7 +28,7 @@ export const DEFAULT_DOCX_LOAD_LIMITS: Readonly<Required<DocxLoadLimits>> = {
 	maxInputBytes: 50 * 1024 * 1024,
 	maxParts: 5000,
 	maxPartBytes: 200 * 1024 * 1024,
-	maxTotalBytes: 200 * 1024 * 1024,
+	maxTotalBytes: 256 * 1024 * 1024,
 	maxDocumentPartBytes: 25 * 1024 * 1024,
 };
 

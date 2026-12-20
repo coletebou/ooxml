@@ -130,7 +130,7 @@ Guardar lanza una excepción, indicando el motivo y dejando el paquete de origen
 - solicita una imagen, un vínculo, una forma o un gráfico que necesita una relación que el llamador no puede asignar;
 - no supera la validación del modelo (`assertValidDocumentModel`: por ejemplo, un documento sin sección).
 
-La carga está limitada a 50 MB por paquete, 5.000 entradas y 200 MB descomprimidos (`DEFAULT_DOCX_LOAD_LIMITS`); un paquete que
+La carga está limitada a 50 MB por paquete, 5.000 entradas y 256 MB descomprimidos (`DEFAULT_DOCX_LOAD_LIMITS`); un paquete que
 supere un límite se rechaza antes de leer ninguna parte.
 
 ## Informado al cargar, no modificado por un guardado {#reported-at-load-not-changed-by-a-save}

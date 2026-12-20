@@ -80,7 +80,7 @@ L'enregistrement lève une erreur, qui nomme la raison et laisse le paquet sourc
 - demande une image, un lien, une forme ou un graphique qui nécessite une relation que l'appelant ne peut pas allouer ;
 - échoue à la validation du modèle (`assertValidDocumentModel`, par exemple un document sans section).
 
-Le chargement est limité à 50 Mo par paquet, 5 000 entrées et 200 Mo décompressés (`DEFAULT_DOCX_LOAD_LIMITS`) ; un paquet qui dépasse une limite est rejeté avant la lecture de la moindre partie.
+Le chargement est limité à 50 Mo par paquet, 5 000 entrées et 256 Mo décompressés (`DEFAULT_DOCX_LOAD_LIMITS`) ; un paquet qui dépasse une limite est rejeté avant la lecture de la moindre partie.
 
 ## Signalé au chargement, non modifié par un enregistrement {#reported-at-load-not-changed-by-a-save}
 

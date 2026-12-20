@@ -80,7 +80,7 @@
 - 请求的图片、超链接、形状或图表需要一个调用方无法分配的关系；
 - 未通过模型验证（`assertValidDocumentModel`：例如文档没有节）。
 
-加载限制为每个包 50 MB、5,000 个条目以及展开后 200 MB（`DEFAULT_DOCX_LOAD_LIMITS`）；超出限制的包会在读取任何部件之前被拒绝。
+加载限制为每个包 50 MB、5,000 个条目以及展开后 256 MB（`DEFAULT_DOCX_LOAD_LIMITS`）；超出限制的包会在读取任何部件之前被拒绝。
 
 ## 加载时报告，保存不做更改 {#reported-at-load-not-changed-by-a-save}
 

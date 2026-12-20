@@ -139,7 +139,7 @@ Saving throws, naming the reason and leaving the source package untouched, when 
 - asks for a picture, hyperlink, shape or chart that needs a relationship the caller cannot allocate;
 - fails model validation (`assertValidDocumentModel`: for example a document with no section).
 
-Loading is limited to 50 MB per package, 5,000 entries and 200 MB expanded (`DEFAULT_DOCX_LOAD_LIMITS`); a
+Loading is limited to 50 MB per package, 5,000 entries and 256 MB expanded (`DEFAULT_DOCX_LOAD_LIMITS`); a
 package over a limit is rejected before any part is read.
 
 ## Reported at load, not changed by a save

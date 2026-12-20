@@ -81,7 +81,7 @@ Beim Speichern wirft der Editor einen Fehler, der den Grund nennt und das Quellp
 - ein Bild, einen Hyperlink, eine Form oder ein Diagramm verlangt, das eine Beziehung braucht, die der Aufrufer nicht zuweisen kann;
 - die Modellprüfung nicht besteht (`assertValidDocumentModel`: zum Beispiel ein Dokument ohne Abschnitt).
 
-Das Laden ist auf 50 MB pro Paket, 5.000 Einträge und 200 MB entpackt begrenzt (`DEFAULT_DOCX_LOAD_LIMITS`). Ein Paket, das eine Grenze überschreitet, wird abgelehnt, bevor ein Teil gelesen wird.
+Das Laden ist auf 50 MB pro Paket, 5.000 Einträge und 256 MB entpackt begrenzt (`DEFAULT_DOCX_LOAD_LIMITS`). Ein Paket, das eine Grenze überschreitet, wird abgelehnt, bevor ein Teil gelesen wird.
 
 ## Beim Laden gemeldet, durch ein Speichern nicht verändert {#reported-at-load-not-changed-by-a-save}
 
