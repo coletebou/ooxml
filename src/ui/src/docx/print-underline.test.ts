@@ -114,3 +114,12 @@ describe('underlined spaces and tabs in Print Layout', () => {
 		expect(tab!.childNodes).toHaveLength(0);
 	});
 });
+
+describe('underlines through descenders in Print Layout', () => {
+	// Word draws an underline as one unbroken line, through the descenders of letters such as g, p and
+	// y. Browsers break an underline around descenders by default (text-decoration-skip-ink: auto), so
+	// every underlined word with a descender looked broken.
+	it('draws underlines without breaking around descenders', () => {
+		expect(rule('.dve-print-line > span')).toMatch(/text-decoration-skip-ink:\s*none/);
+	});
+});

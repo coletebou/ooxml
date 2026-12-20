@@ -176,6 +176,8 @@
 	top: 0;
 	/* Each piece of a line is its own line box; underline its spaces as Word does. */
 	text-decoration-skip-spaces: none;
+	/* Word draws an underline through descenders, without a break. */
+	text-decoration-skip-ink: none;
 }
 /*
  * A text fragment's baseline sits exactly --dve-print-baseline below its box's top (#443). The
