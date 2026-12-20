@@ -125,7 +125,6 @@ describe('SmartArt editing in the Word editor', () => {
 		const slot = new SmartArtSlot({
 			view: () => view,
 			contentWidth: () => 600,
-			stage: () => {},
 			reportError: (error) => {
 				throw error;
 			},
@@ -146,11 +145,9 @@ describe('SmartArt editing in the Word editor', () => {
 
 	it('drives the text pane: Enter adds, Tab demotes, Backspace on an empty line removes', async () => {
 		const { view } = await editor();
-		const staged = new Map();
 		const controller = new SmartArtController({
 			view: () => view,
 			contentWidth: () => 600,
-			stage: (name, part) => staged.set(name, part),
 			reportError: (error) => {
 				throw error;
 			},
@@ -199,7 +196,6 @@ describe('SmartArt editing in the Word editor', () => {
 		const controller = new SmartArtController({
 			view: () => view,
 			contentWidth: () => 600,
-			stage: () => {},
 			reportError: (error) => {
 				throw error;
 			},

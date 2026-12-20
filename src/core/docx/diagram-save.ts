@@ -64,7 +64,11 @@ async function dropDrawingPart(
 /**
  * Writes the data parts of body diagrams whose nodes or layout changed since `baseBlocks`, and
  * drops their cached drawings. A changed layout also replaces the layout part with the definition
+ * the diagram carries (`layoutSource.layoutXml`, set by `changeDocxDiagramLayout`), else the one
  * supplied in `pendingMedia` under that part's name. Unchanged diagrams are not touched.
+ *
+ * The diagram's own definition is read first because a shared (Yjs) session syncs it with the
+ * document, whereas `pendingMedia` is a picture channel there and cannot hold it.
  */
 export async function applyDiagramEdits(
 	zip: JSZip,
@@ -95,12 +99,14 @@ export async function applyDiagramEdits(
 		if (xml === undefined) continue;
 		const drawing = original.parts.drawing;
 		const layoutPart = diagram.parts.layout?.partName;
-		const definition = layoutPart ? pendingMedia?.get(layoutPart) : undefined;
+		const definition =
+			diagram.layoutSource?.layoutXml ??
+			(layoutPart ? pendingMedia?.get(layoutPart)?.bytes : undefined);
 		if (relaid && (!layoutPart || !definition))
 			throw new Error(
 				'The new SmartArt layout definition is missing; the layout cannot be changed.',
 			);
-		if (relaid && layoutPart && definition) zip.file(layoutPart, definition.bytes);
+		if (relaid && layoutPart && definition) zip.file(layoutPart, definition);
 		for (const [key, xml] of [
 			['colors', diagram.layoutSource?.colorsXml],
 			['quickStyle', diagram.layoutSource?.quickStyleXml],

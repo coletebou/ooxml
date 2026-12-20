@@ -179,10 +179,6 @@ export class InsertController {
 		this.smartArt = new SmartArtSlot({
 			view: () => host.view(),
 			contentWidth: () => host.contentWidth(),
-			stage: (partName, part) => {
-				this.pendingMedia.set(partName, part);
-				host.stageMedia?.(partName, part);
-			},
 			reportError: (error) => host.reportError(error),
 			refresh: () => host.refresh?.(),
 		});

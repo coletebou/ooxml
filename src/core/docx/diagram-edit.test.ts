@@ -218,4 +218,19 @@ describe('editing SmartArt in a Word document', () => {
 		expect(reloaded.layout?.uniqueId).toBe(process);
 		expect(texts(reloaded)).toEqual(texts(diagram));
 	});
+
+	it('saves a changed layout from the definition the diagram carries, without pending media', async () => {
+		// A shared session cannot hold the definition as pending media.
+		const loaded = await loadDocx(fixture('smartart-word.docx'));
+		const diagram = diagramsIn(loaded.model.blocks)[0]!;
+		const process = 'urn:microsoft.com/office/officeart/2005/8/layout/process1';
+		const definition = `<dgm:layoutDef xmlns:dgm="http://schemas.openxmlformats.org/drawingml/2006/diagram" uniqueId="${process}"/>`;
+		const next = changeDocxDiagramLayout(diagram, process, 'process', definition);
+		expect(next.layoutSource?.layoutXml).toBe(definition);
+		const saved = await loaded.save(withFirstDiagram(loaded.model, next));
+		const zip = await JSZip.loadAsync(saved);
+		expect(await zip.file('word/diagrams/layout1.xml')!.async('string')).toBe(definition);
+		const reloaded = diagramsIn((await loadDocx(saved)).model.blocks)[0]!;
+		expect(reloaded.layout?.uniqueId).toBe(process);
+	});
 });

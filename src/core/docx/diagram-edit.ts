@@ -79,7 +79,8 @@ export function editDocxDiagram(
 
 /**
  * The diagram laid out with another layout (SmartArt Design > Change Layout). The caller supplies
- * the new definition as pending media under the diagram's layout part name; the save writes it,
+ * the new definition as `layoutXml` (kept in the diagram's `layoutSource`, so a shared session syncs
+ * it) or, without it, as pending media under the diagram's layout part name; the save writes it,
  * names it on the data part and drops the presentation points laid out for the old layout.
  */
 export function changeDocxDiagramLayout(
@@ -99,6 +100,10 @@ export function changeDocxDiagramLayout(
 
 /** What Insert SmartArt needs to create a diagram. */
 export interface DocxDiagramCreation {
+	/**
+	 * The layout, colour and quick-style definitions the new parts are written from. Without one,
+	 * the caller supplies a part under its name as pending media.
+	 */
 	layoutSource?: DiagramLayoutSource;
 	/** `uniqueId` of the layout definition supplied as the layout part. */
 	layoutId: string;
@@ -111,8 +116,7 @@ export interface DocxDiagramCreation {
 	widthPx: number;
 	heightPx: number;
 	/**
-	 * Unique suffix of the new part names (`word/diagrams/data<suffix>.xml`...). The caller
-	 * supplies the layout, colour and quick-style parts under these names as pending media.
+	 * Unique suffix of the new part names (`word/diagrams/data<suffix>.xml`...).
 	 */
 	partSuffix: string;
 	/** `wp:docPr/@name`; `Diagram` by default. */

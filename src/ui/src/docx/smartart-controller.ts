@@ -1,18 +1,14 @@
 // SmartArt in the Word editor: Insert > SmartArt, the SmartArt Design commands and the shared text
 // pane (`SmartArtTextPaneController`, which Excel uses too), wired to the core's editing
 // operations. The layout, colour and quick-style definitions a new or re-laid-out diagram needs
-// come from `ooxml-core/diagram/builtin`, loaded on first use (its 176 layouts are large), and are
-// staged as pending media for the save. The controller itself loads with the SmartArt UI
-// (`smartart-kit.ts`); until then the editor holds `smartart-slot.ts`.
+// come from `ooxml-core/diagram/builtin`, loaded on first use (its 176 layouts are large), and travel
+// in the diagram itself (`layoutSource`), so a shared session syncs them with the document and the
+// save writes them from there. They are not staged as pending media, which a shared session
+// publishes through the picture-only media channel and refuses. The controller itself loads with the
+// SmartArt UI (`smartart-kit.ts`); until then the editor holds `smartart-slot.ts`.
 import type { EditorView } from 'prosemirror-view';
 import type { DiagramInsertPreset } from 'ooxml-core/diagram/ui';
-import {
-	changeDocxDiagramLayout,
-	createDocxDiagram,
-	formatDocxDiagram,
-	insertedDiagramPartNames,
-	type PendingMediaPart,
-} from 'ooxml-core/docx';
+import { changeDocxDiagramLayout, createDocxDiagram, formatDocxDiagram } from 'ooxml-core/docx';
 import { SmartArtTextPaneController } from '../smartart/text-pane-controller';
 import type { RibbonAction } from './ribbon-action';
 import { focusView } from './focus-view';
@@ -32,7 +28,6 @@ export interface SmartArtHost {
 	view(): EditorView | undefined;
 	/** The editable content width in CSS pixels; a new diagram is fitted to it. */
 	contentWidth(): number;
-	stage(partName: string, part: PendingMediaPart): void;
 	reportError(error: Error): void;
 	refresh(): void;
 }
@@ -40,11 +35,6 @@ export interface SmartArtHost {
 /** Word's default SmartArt size, 6 by 3.5 inches. */
 const DEFAULT_SIZE = { width: 576, height: 336 };
 let serial = 0;
-
-const xmlPart = (xml: string): PendingMediaPart => ({
-	bytes: new TextEncoder().encode(xml),
-	contentType: 'application/xml',
-});
 
 export class SmartArtController {
 	readonly dialog: SmartArtDialog;
@@ -167,10 +157,6 @@ export class SmartArtController {
 				heightPx: height,
 				partSuffix,
 			});
-			const names = insertedDiagramPartNames(partSuffix);
-			this.host.stage(names.layout, xmlPart(builtin.loadBuiltinSmartArtLayoutXml(layoutId)));
-			this.host.stage(names.colors, xmlPart(builtin.BUILTIN_SMARTART_COLORS_XML));
-			this.host.stage(names.quickStyle, xmlPart(builtin.BUILTIN_SMARTART_QUICK_STYLE_XML));
 			insertDiagram(view, {
 				relId: '',
 				partName: '',
@@ -204,7 +190,6 @@ export class SmartArtController {
 				builtin.loadBuiltinSmartArtLayoutXml(layoutId),
 			);
 			if (next === selected.diagram) return;
-			this.host.stage(layoutPart, xmlPart(builtin.loadBuiltinSmartArtLayoutXml(layoutId)));
 			replaceDiagram(view, selected.pos, next);
 			this.sync();
 			focusView(view);
