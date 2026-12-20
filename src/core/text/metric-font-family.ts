@@ -1,3 +1,4 @@
+import { stripFontStyleSuffix } from './font-style-name';
 import { buildFontFamilyString } from './font-substitution';
 export const METRIC_FONT_SUBSTITUTES: Record<string, { fallbacks: string[]; generic: string }> = {
 	calibri: { fallbacks: ['Carlito'], generic: 'sans-serif' },
@@ -28,9 +29,17 @@ export function metricFontFamily(
 	substitutes: readonly string[] = [],
 ): string {
 	const key = name.trim();
-	const known = Object.hasOwn(METRIC_FONT_SUBSTITUTES, key.toLowerCase())
+	const own = Object.hasOwn(METRIC_FONT_SUBSTITUTES, key.toLowerCase())
 		? METRIC_FONT_SUBSTITUTES[key.toLowerCase()]
 		: undefined;
+	// A full face name ("Arial Bold") is drawn by Word with its family: try the base name, and let
+	// its generic family win over the font table's class for the full name (classed roman).
+	const base = own ? undefined : stripFontStyleSuffix(key);
+	const baseKnown =
+		base && Object.hasOwn(METRIC_FONT_SUBSTITUTES, base.toLowerCase())
+			? METRIC_FONT_SUBSTITUTES[base.toLowerCase()]
+			: undefined;
+	const known = own ?? baseKnown;
 	const alternate = fallback?.alternate;
 	const alternateMetrics = alternate
 		? Object.hasOwn(METRIC_FONT_SUBSTITUTES, alternate.toLowerCase())
@@ -39,9 +48,13 @@ export function metricFontFamily(
 		: undefined;
 	return buildFontFamilyString(key, [
 		...(alternate ? [alternate] : []),
+		...(baseKnown && base ? [base] : []),
 		...(known?.fallbacks ?? []),
 		...(alternateMetrics?.fallbacks ?? []),
 		...substitutes,
-		fallback?.generic ?? known?.generic ?? alternateMetrics?.generic ?? 'sans-serif',
+		(baseKnown ? baseKnown.generic : fallback?.generic) ??
+			known?.generic ??
+			alternateMetrics?.generic ??
+			'sans-serif',
 	]);
 }
