@@ -662,11 +662,12 @@ export function createEditSession(
 				requireDefaultView(workbook);
 				try {
 					const change = apply();
-					if (change) history.afterExternal(change.structural ? undefined : change.cells);
+					if (change && !options.keepHistoryOnExternal)
+						history.afterExternal(change.structural ? undefined : change.cells);
 					return change;
 				} catch (error) {
 					// A host can report failure after it already applied part of a patch.
-					history.afterExternal();
+					if (!options.keepHistoryOnExternal) history.afterExternal();
 					throw error;
 				} finally {
 					arrays.clear();

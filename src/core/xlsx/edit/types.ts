@@ -173,6 +173,14 @@ export interface EditSessionOptions {
 	autoRowHeight?: boolean;
 	/** Text measurement for the row re-fit, in CSS px (default: an estimate from the font size). */
 	measureText?: (text: string, font: FontView) => number;
+	/**
+	 * Leave the undo history as it is after `applyExternal`. By default a structural change clears
+	 * it and a cell change drops the steps that touched those cells, because a peer's edit can make
+	 * an old snapshot undo it. A host that applies the undo images of its own recorded entries
+	 * through `applyExternal` and then undoes the engine's steps by count needs the steps it
+	 * recorded to be there. Default off.
+	 */
+	keepHistoryOnExternal?: boolean;
 }
 
 /** The editing API every UI drives. Each method is one undo step; `batch` groups several. */
