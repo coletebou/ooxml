@@ -187,6 +187,21 @@ function characterStyleRun(
 	return resolve(styleId) ?? {};
 }
 
+/**
+ * Word marks the entries of a table of contents it builds with links (`\h`) with the Hyperlink
+ * character style, but the entries draw in their TOC paragraph styles: the Hyperlink style does not
+ * show inside a TOC field's result. The built-in style is known by its name, which Word keeps in
+ * English whatever the style id.
+ */
+const isTocResult = (run: TextRun) =>
+	run.field !== undefined && /^\s*toc(?:\s|$)/i.test(run.field.instr);
+function isHyperlinkStyle(styleId: string, runCatalog: RunStyleCatalog): boolean {
+	const style = Object.hasOwn(runCatalog.styles, styleId) ? runCatalog.styles[styleId] : undefined;
+	return (style?.name ?? styleId).toLowerCase() === 'hyperlink';
+}
+const shownCharacterStyle = (run: TextRun, runCatalog: RunStyleCatalog) =>
+	run.style && isTocResult(run) && isHyperlinkStyle(run.style, runCatalog) ? undefined : run.style;
+
 export interface RunFormattingContext {
 	// Callers forward optional lookups directly; `undefined` means "no such style/catalog".
 	paragraphStyleId?: string | undefined;
@@ -292,8 +307,13 @@ export function resolveRunFormatting(
 	const docDefaults = base.docDefaults;
 	const paragraph = base.paragraph;
 	const paragraphStyle = paragraph?.formatting;
+	const characterStyleId = context.runCatalog
+		? shownCharacterStyle(run, context.runCatalog)
+		: undefined;
 	const characterStyle =
-		run.style && context.runCatalog ? characterStyleRun(run.style, context.runCatalog) : undefined;
+		characterStyleId && context.runCatalog
+			? characterStyleRun(characterStyleId, context.runCatalog)
+			: undefined;
 	const tableStyle = context.tableStyleRun;
 
 	// A table style sits between the document defaults and the paragraph style (ECMA-376
