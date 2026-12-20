@@ -132,13 +132,26 @@ export function rowRevision(trPr: XmlElement | undefined): Revision | undefined 
 	return undefined;
 }
 
+/**
+ * The prior run or paragraph properties a tracked formatting change records. A change written as an
+ * empty element, with no prior-properties child, records empty prior properties (Word writes an
+ * empty `w:rPr` or `w:pPr` there for a change from no direct formatting); without a snapshot the run
+ * or paragraph could not be written back after an edit. Table, row, cell and section changes keep no
+ * snapshot then: their writer keeps the source change element, and rejecting them to empty
+ * properties would drop the page size or the cell widths.
+ */
+function priorPropertiesXml(change: XmlElement, local: 'rPr' | 'pPr'): string {
+	const previous = first(change, local);
+	// An empty element, written out as it is: the lite parser's elements have no owner document.
+	return previous ? buildXml(previous) : `<w:${local} xmlns:w="${WORD_NS}"/>`;
+}
+
 /** Preserve prior paragraph properties alongside their revision identity. */
 export function paragraphFormatRevision(pPr: XmlElement | undefined): Revision | undefined {
 	const change = first(pPr, 'pPrChange');
 	if (!change) return undefined;
 	const revision = revisionFrom(change, 'paragraphChange');
-	const previous = first(change, 'pPr');
-	if (previous) revision.previousParagraphPropertiesXml = buildXml(previous);
+	revision.previousParagraphPropertiesXml = priorPropertiesXml(change, 'pPr');
 	return revision;
 }
 
@@ -161,8 +174,7 @@ export function runFormatRevision(rPr: XmlElement | undefined): Revision | undef
 	const change = first(rPr, 'rPrChange');
 	if (!change) return undefined;
 	const revision = revisionFrom(change, 'formatChange');
-	const previous = first(change, 'rPr');
-	if (previous) revision.previousRunPropertiesXml = buildXml(previous);
+	revision.previousRunPropertiesXml = priorPropertiesXml(change, 'rPr');
 	return revision;
 }
 
