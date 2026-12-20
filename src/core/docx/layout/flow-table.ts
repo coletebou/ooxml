@@ -51,6 +51,13 @@ export function tableKeepStartHeight(
 }
 import { drawingSizePage } from './float-relative-size';
 
+/** The first paragraph of the row's first cell has `pageBreakBefore`, directly or from its style. */
+function pageBreakBeforeRow(row: LayoutTableRow): boolean {
+	const first = row.cells[0];
+	const block = first?.blocks ? first.blocks[0] : first?.paragraphs[0];
+	return block?.kind === 'paragraph' && block.pageBreakBefore === true;
+}
+
 /** The previous pass put this float over an earlier in-flow table that cannot move below it. */
 function blocksEarlierTable(
 	cursor: PageCursor,
@@ -482,9 +489,10 @@ export function placeTable(
 	// to the next page is drawn there once, not also as its own repeat (#324).
 	let headersPlaced = headerRows.length === 0;
 	const repeatedGroupMinimum = new Map<number, number>();
-	function startNewFragment() {
+	function startNewFragment(to: 'column' | 'page' = 'column') {
 		flushFragment();
-		cursor.newColumn();
+		if (to === 'page') cursor.newPage();
+		else cursor.newColumn();
 		moveBelowWrappedObjects();
 		if (headersPlaced) addHeaders();
 	}
@@ -859,6 +867,15 @@ export function placeTable(
 	const followingKeepHeight = () => (followingOverflows() ? 0 : followingHeightAtWidth());
 	for (const [index, source] of table.rows.entries()) {
 		if (fragmentClosesColumn) startNewFragment();
+		// A page break before on the first paragraph of a row's first cell starts that row on a new page, with the
+		// heading rows repeated above it. Word ignores it on any other cell, on a later paragraph and on a heading
+		// row. The first row's is handled before the table is placed, so a table that starts the page stays put.
+		if (
+			!headerRows.includes(source) &&
+			pageBreakBeforeRow(source) &&
+			(fragmentRows.some((placed) => !placed.repeated) || cursor.hasPageContent)
+		)
+			startNewFragment('page');
 		merged.plan(index, (candidate, owner) =>
 			layoutRow(candidate, cursor.columnWidthPx, measurer, () => {}, undefined, owner),
 		);
