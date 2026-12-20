@@ -203,6 +203,24 @@ export function inlineNodeRun(child: ProseMirrorNode): TextRun | undefined {
 	return runs[0];
 }
 
+/** The run fields two neighbouring runs must share to join into one (`appendInlineNode`). */
+const MERGE_FIELDS: readonly (keyof TextRun)[] = [
+	'bold',
+	'italic',
+	'underline',
+	'strike',
+	'highlight',
+	'verticalAlign',
+	'language',
+	'eastAsiaLanguage',
+	'bidiLanguage',
+	'rtl',
+	'fontFamily',
+	'fontSize',
+	'color',
+	'style',
+];
+
 export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void {
 	if (child.type.name === 'commentPoint') {
 		const commentIds = commentIdsFromNode(child);
@@ -352,28 +370,9 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 	if (!child.isText && child.type.spec.attrs?.format) applyInlineFormat(run, child);
 	else applyMarkFormatting(run, child);
 	const previous = runs.at(-1);
-	const fields: (keyof TextRun)[] = [
-		'bold',
-		'italic',
-		'underline',
-		'strike',
-		'highlight',
-		'verticalAlign',
-		'language',
-		'eastAsiaLanguage',
-		'bidiLanguage',
-		'rtl',
-		'fontFamily',
-		'fontSize',
-		'color',
-		'style',
-	];
-	const sameRevision = JSON.stringify(previous?.revision) === JSON.stringify(run.revision);
-	const sameComments = JSON.stringify(previous?.commentIds) === JSON.stringify(run.commentIds);
-	const sameLink = JSON.stringify(previous?.link ?? null) === JSON.stringify(run.link ?? null);
-	const sameExtra =
-		JSON.stringify(previous && extraRunProperties(previous)) ===
-		JSON.stringify(extraRunProperties(run));
+	// The cheap checks run first and the JSON comparisons only for a run that can still join `previous`:
+	// a node read on its own (`inlineNodeRun`) or one that follows a different run builds neither the
+	// extra run properties nor six JSON strings it would throw away.
 	if (
 		previous?.text &&
 		!previous.break &&
@@ -385,14 +384,14 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 		!previous.noteReference &&
 		!previous.fieldChar &&
 		previous.fieldCode === undefined &&
+		MERGE_FIELDS.every((field) => previous[field] === run[field]) &&
+		JSON.stringify(previous.revision) === JSON.stringify(run.revision) &&
+		JSON.stringify(previous.commentIds) === JSON.stringify(run.commentIds) &&
+		JSON.stringify(previous.link ?? null) === JSON.stringify(run.link ?? null) &&
 		JSON.stringify(previous.field) === JSON.stringify(run.field) &&
 		JSON.stringify(previous.contentControl) === JSON.stringify(run.contentControl) &&
 		JSON.stringify(previous.outerContentControls) === JSON.stringify(run.outerContentControls) &&
-		sameRevision &&
-		sameComments &&
-		sameExtra &&
-		sameLink &&
-		fields.every((field) => previous[field] === run[field])
+		JSON.stringify(extraRunProperties(previous)) === JSON.stringify(extraRunProperties(run))
 	)
 		previous.text += run.text;
 	else runs.push(run);
