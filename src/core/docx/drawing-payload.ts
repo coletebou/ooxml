@@ -2,10 +2,11 @@ import { imageContentType, isMetafilePicture } from '../drawingml/image-content-
 import { MODEL3D_REL, MODEL3D_URI } from '../drawingml/model3d';
 import { RELATIONSHIP_TYPES } from '../opc/index';
 import { NS, first as firstChild } from '../xml/index';
+import { parseCssDeclarations } from '../text/html-tokens';
 import type { DrawingContext } from './drawing';
 import type { InlineDrawingPayload, InlineImage } from './inline-model';
 import { contentTypeForPart, resolveInternalTarget } from './package-parts';
-import { vmlFloat } from './vml-placement';
+import { vmlFloat, vmlLengthPx } from './vml-placement';
 import { getR, getW, type XmlElement } from './xml';
 
 export const VML_NS = 'urn:schemas-microsoft-com:vml';
@@ -58,9 +59,16 @@ export function model3dDrawing(
 	};
 }
 
+/**
+ * An object's size on one axis: its shape's style length, in whatever unit the style gives (Word
+ * writes points, other writers inches or millimetres), else the size Word saved in twips. A bare
+ * number is a coordinate in the shape's own space, not a length, so it is not a size.
+ */
 function sizePx(style: string, axis: 'width' | 'height', twips: string | undefined): number {
-	const match = new RegExp(`(?:^|;)\\s*${axis}:\\s*([\\d.]+)pt`, 'i').exec(style);
-	const points = match ? Number(match[1]) : Number(twips) / 20;
+	const value = parseCssDeclarations(style).get(axis)?.trim().toLowerCase();
+	const fromStyle = value && /[a-z]$/.test(value) ? Math.round(vmlLengthPx(value)) : 0;
+	if (fromStyle > 0) return fromStyle;
+	const points = Number(twips) / 20;
 	return Number.isFinite(points) && points > 0 ? Math.round((points * 96) / 72) : 96;
 }
 
