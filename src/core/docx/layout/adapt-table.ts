@@ -628,7 +628,11 @@ export function adaptTable(
 					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),
 					...(width !== undefined ? { widthPx: width } : {}),
 					...(grid && xPx !== undefined ? { xPx } : {}),
-					...(cell.widthTwips !== undefined ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
+					// A zero width is a preferred width of nothing on one column; on a merged cell it names no width
+					// for the columns it covers (a header over every column), so it is unset.
+					...(cell.widthTwips !== undefined && (cell.widthTwips > 0 || (cell.gridSpan ?? 1) <= 1)
+						? { preferredWidthPx: twipsToPx(cell.widthTwips) }
+						: {}),
 					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
 					...(cell.noWrap ? { noWrap: true as const } : {}),
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
