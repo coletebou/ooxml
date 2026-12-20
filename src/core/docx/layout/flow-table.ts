@@ -29,6 +29,9 @@ import { placeRotatedTableCells } from './rotated-table-cell-layout';
 import { placeSplitFloatingTable } from './flow-split-floating-table';
 import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
 
+/** A row's bottom rule up to this wide (a 1 pt line is 1.33 px) is a hairline that may not pass the body. */
+const MAX_HAIRLINE_RULE_PX = 1.5;
+
 /** The first row and any rows that must follow it without a page break. */
 export function tableKeepStartHeight(
 	source: LayoutTable,
@@ -644,8 +647,11 @@ export function placeTable(
 			}
 			// The bottom rule of a row may run past the bottom margin: Word keeps a row whose lines fit
 			// (M-100 p. 1: the two lines of « Recognition… / Reconnaissance… » above a double rule).
+			// Only a rule thicker than a hairline may. Word moves a row whose single 0.5 pt rule alone would end
+			// past the body (an empty last row of a table).
+			const ruleBottomPx = remainingRow.borderBottomPx ?? 0;
 			const overhangPx = Math.min(
-				remainingRow.borderBottomPx ?? 0,
+				ruleBottomPx > MAX_HAIRLINE_RULE_PX ? ruleBottomPx : 0,
 				remainingRow.heightPx - remaining,
 			);
 			if (
