@@ -3,7 +3,10 @@ export function glyphRect(element: HTMLElement, from: number, to = from): DOMRec
 	const end = Number(element.dataset.sourceEnd);
 	const text = element.firstChild;
 	const box = element.getBoundingClientRect();
-	if (text?.nodeType === Node.TEXT_NODE && end > start) {
+	// A tab leader's characters start and end inside the tab on Word's grid, so the caret and a
+	// selection use the tab's own box, not its characters.
+	const leader = element.classList.contains('dve-print-leader');
+	if (!leader && text?.nodeType === Node.TEXT_NODE && end > start) {
 		const length = text.textContent?.length ?? 0;
 		const offset = (value: number) =>
 			Math.max(0, Math.min(length, Math.round(((value - start) * length) / (end - start))));
