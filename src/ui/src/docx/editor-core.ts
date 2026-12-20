@@ -430,6 +430,8 @@ export class EditorCore {
 			(partName) =>
 				this.collab.yjs?.media.get(partName)?.bytes ??
 				this.inserts.media(partName, this.loaded?.media),
+			// Print Layout paints its pages again once a metafile picture has been played back.
+			() => this.pages.relayout(),
 		);
 		this.host = {
 			element,

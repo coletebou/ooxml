@@ -77,6 +77,8 @@ export function smartArtNodeView(
 	theme: ThemeCatalog | undefined,
 	locale: EditorLocale = 'en',
 	pictureResolver?: (partName: string) => string | undefined,
+	/** Subscribes to pictures arriving later (a metafile played back), to redraw. */
+	picturesChanged?: (listener: () => void) => () => void,
 ): NodeView {
 	const dom = box(node, diagram);
 	const info = document.createElement('button');
@@ -97,8 +99,24 @@ export function smartArtNodeView(
 		info.setAttribute('aria-expanded', String(!panel.hidden));
 	});
 	dom.append(info, panel);
-	const parts = { dom, info, panel, node, diagram, theme, locale, pictureResolver };
-	const draw = (kit: SmartArtKit) => kit.renderSmartArtView(parts);
+	const parts = {
+		dom,
+		info,
+		panel,
+		node,
+		diagram,
+		theme,
+		locale,
+		pictureResolver,
+		picturesChanged,
+	};
+	let unsubscribe: (() => void) | undefined;
+	let destroyed = false;
+	const draw = (kit: SmartArtKit) => {
+		// The node view may be gone before the SmartArt UI arrives.
+		if (destroyed) return;
+		unsubscribe = kit.renderSmartArtView(parts);
+	};
 	const kit = loadedSmartArtKit();
 	if (kit) draw(kit);
 	else
@@ -115,5 +133,9 @@ export function smartArtNodeView(
 		ignoreMutation: () => true,
 		// Nothing about a diagram is edited in place; a changed node is rebuilt.
 		update: () => false,
+		destroy: () => {
+			destroyed = true;
+			unsubscribe?.();
+		},
 	};
 }

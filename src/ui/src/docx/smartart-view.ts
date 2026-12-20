@@ -89,14 +89,19 @@ export interface SmartArtViewParts {
 	theme: ThemeCatalog | undefined;
 	locale: EditorLocale;
 	pictureResolver: ((partName: string) => string | undefined) | undefined;
+	/** Subscribes to pictures arriving later (a metafile played back), to redraw. */
+	picturesChanged?: ((listener: () => void) => () => void) | undefined;
 }
 
 /**
  * Draws the diagram into the node view's frame: the cached drawing scaled from the diagram frame to
  * the run's size, else the approximate layout, else a labelled box listing the node text.
+ * Returns what to call when the node view is destroyed: it stops listening for pictures that
+ * arrive later.
  */
-export function renderSmartArtView(parts: SmartArtViewParts): void {
-	const { dom, info, panel, node, diagram, theme, locale, pictureResolver } = parts;
+export function renderSmartArtView(parts: SmartArtViewParts): (() => void) | undefined {
+	const { dom, info, panel, node, diagram, theme, locale, pictureResolver, picturesChanged } =
+		parts;
 	void registerSmartArt().catch(() => undefined);
 	let themed: ReturnType<typeof themeDrawing> | undefined;
 	const writeNotes = (report?: RenderReport) => {
@@ -127,7 +132,7 @@ export function renderSmartArtView(parts: SmartArtViewParts): void {
 		dom.classList.add('dve-smartart-box');
 		dom.insertBefore(smartArtPlaceholder(diagram), info);
 		writeNotes();
-		return;
+		return undefined;
 	}
 	dom.dataset.rendering = cached ? diagram.rendering : (preview?.mode ?? 'placeholder');
 	themed = themeDrawing(drawing, theme);
@@ -155,7 +160,23 @@ export function renderSmartArtView(parts: SmartArtViewParts): void {
 		...(theme?.fonts.major.latin ? { major: theme.fonts.major.latin } : {}),
 		...(theme?.fonts.minor.latin ? { minor: theme.fonts.minor.latin } : {}),
 	};
-	if (pictureResolver) element.pictureResolver = pictureResolver;
+	let unsubscribe: (() => void) | undefined;
+	if (pictureResolver) {
+		let missing = false;
+		const resolve = () => (partName: string) => {
+			const url = pictureResolver(partName);
+			if (!url) missing = true;
+			return url;
+		};
+		element.pictureResolver = resolve();
+		// A new resolver function makes the element draw its pictures again, when one was missing.
+		unsubscribe = picturesChanged?.(() => {
+			if (!missing) return;
+			missing = false;
+			element.pictureResolver = resolve();
+		});
+	}
 	element.drawing = themed.drawing;
 	dom.insertBefore(element, info);
+	return unsubscribe;
 }

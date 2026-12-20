@@ -16,6 +16,12 @@ import { paintPicture } from './picture-paint';
 import { placePicture } from './picture-frame';
 import type { DocumentModel, ThemeCatalog } from 'ooxml-core/docx';
 import type { EditorLocale } from './localization';
+import {
+	createMetafileConverter,
+	isMetafilePicture,
+	MAX_METAFILE_BYTES,
+	type MetafileConverter,
+} from './metafile-picture';
 
 /**
  * The type a picture's URL is created with. The node's `contentType` can come from a collaboration
@@ -30,37 +36,98 @@ function pictureType(partName: string, contentType: string): string {
  * Resolves inline picture bytes (kept off the JSON model by docx-core) into URLs: object URLs for
  * raster pictures, opaque-origin `data:` URLs for SVG ones (see `pictureUrl`). URLs are cached per
  * package part and revoked together when the owning editor releases the cache.
+ * An EMF or WMF part, which a browser cannot decode, is played back into a PNG data URL
+ * (`convertMetafile`, in a worker under a deadline), drawn once the conversion resolves, and kept
+ * while the part's bytes are the same array; `release` aborts the conversions under way.
  */
 export class ImageMediaCache {
 	private readonly urls = new Map<string, string>();
+	/** Metafile parts played back (url null: not drawn), per their bytes. */
+	private readonly metafiles = new Map<string, { bytes: Uint8Array; url: string | null }>();
+	private readonly converting = new Map<string, Uint8Array>();
+	/** Aborts the metafile conversions under way on `release`. */
+	private conversions = new AbortController();
+	/** Fired over a copy: a listener may subscribe again while it runs. */
 	private readonly listeners = new Set<() => void>();
-	constructor(private readonly lookup: (partName: string) => Uint8Array | undefined) {}
+	constructor(
+		private readonly lookup: (partName: string) => Uint8Array | undefined,
+		/** Called when a played-back metafile lands, for views that are not subscribed (Print Layout). */
+		private readonly resolved?: () => void,
+		private readonly convertMetafile: MetafileConverter = createMetafileConverter(),
+	) {}
 
 	urlFor(partName: string, contentType: string): string | undefined {
 		const cached = this.urls.get(partName);
 		if (cached) return cached;
 		const bytes = this.lookup(partName);
+		if (bytes && isMetafilePicture(partName, contentType)) return this.metafileUrl(partName, bytes);
 		if (!bytes || typeof URL.createObjectURL !== 'function') return undefined;
 		const url = pictureUrl(bytes, pictureType(partName, contentType));
 		this.urls.set(partName, url);
 		return url;
 	}
 
+	/**
+	 * The PNG of a metafile part, undefined while it converts (the views and Print Layout redraw
+	 * when it lands) and when it is not drawn (not a drawable metafile, over the size limit, out of
+	 * time). Each part's bytes are converted once.
+	 */
+	private metafileUrl(partName: string, bytes: Uint8Array): string | undefined {
+		const done = this.metafiles.get(partName);
+		if (done && done.bytes === bytes) return done.url ?? undefined;
+		if (this.converting.get(partName) === bytes) return undefined;
+		if (bytes.byteLength > MAX_METAFILE_BYTES) {
+			this.metafiles.set(partName, { bytes, url: null });
+			return undefined;
+		}
+		const { signal } = this.conversions;
+		this.converting.set(partName, bytes);
+		const settle = (url: string | null) => {
+			if (signal.aborted || this.converting.get(partName) !== bytes) return;
+			this.converting.delete(partName);
+			this.metafiles.set(partName, { bytes, url });
+			if (!url) return;
+			for (const listener of [...this.listeners]) listener();
+			this.resolved?.();
+		};
+		let conversion: Promise<string | null>;
+		try {
+			conversion = this.convertMetafile(bytes, signal);
+		} catch {
+			settle(null);
+			return undefined;
+		}
+		void Promise.resolve(conversion).then(
+			(url) => settle(typeof url === 'string' && url.startsWith('data:image/') ? url : null),
+			() => settle(null),
+		);
+		return undefined;
+	}
+
 	release(): void {
-		if (typeof URL.revokeObjectURL === 'function')
-			for (const url of this.urls.values()) URL.revokeObjectURL(url);
-		this.urls.clear();
+		this.revokeOwn();
+		this.metafiles.clear();
+		this.converting.clear();
+		this.conversions.abort();
+		this.conversions = new AbortController();
 	}
 	/** Refresh mounted images when their bytes arrive after the document reference. */
 	refresh(): void {
-		this.release();
-		for (const listener of this.listeners) listener();
+		// Metafile pictures stay: their bytes did not change.
+		this.revokeOwn();
+		for (const listener of [...this.listeners]) listener();
 	}
 	onChange(listener: () => void): () => void {
 		this.listeners.add(listener);
 		return () => {
 			this.listeners.delete(listener);
 		};
+	}
+
+	private revokeOwn(): void {
+		if (typeof URL.revokeObjectURL === 'function')
+			for (const url of this.urls.values()) URL.revokeObjectURL(url);
+		this.urls.clear();
 	}
 }
 
@@ -200,8 +267,13 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 			);
 		const diagram = parseDiagram(node.attrs.diagram);
 		if (diagram)
-			return smartArtNodeView(node, diagram, options.theme?.(), options.locale?.(), (part) =>
-				cache.urlFor(part, imageContentType(part)),
+			return smartArtNodeView(
+				node,
+				diagram,
+				options.theme?.(),
+				options.locale?.(),
+				(part) => cache.urlFor(part, imageContentType(part)),
+				(listener) => cache.onChange(listener),
 			);
 		if (node.attrs.chart) return chartNodeView(node, view, getPos, options);
 		const content = renderSpec(node);
