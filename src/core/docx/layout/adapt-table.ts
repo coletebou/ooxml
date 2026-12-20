@@ -628,7 +628,7 @@ export function adaptTable(
 					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),
 					...(width !== undefined ? { widthPx: width } : {}),
 					...(grid && xPx !== undefined ? { xPx } : {}),
-					...(cell.widthTwips ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
+					...(cell.widthTwips !== undefined ? { preferredWidthPx: twipsToPx(cell.widthTwips) } : {}),
 					...(cell.widthPercent ? { preferredFraction: cell.widthPercent } : {}),
 					...(cell.noWrap ? { noWrap: true as const } : {}),
 					...(addSpacing ? { addParagraphSpacing: true as const } : {}),
