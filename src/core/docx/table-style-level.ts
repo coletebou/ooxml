@@ -14,7 +14,7 @@ const tableLevelResolvers = new WeakMap<
  * `tables-layout` s09/s22).
  */
 export function resolveTableLevelProperties(
-	table: Pick<Table, 'style' | 'indentTwips' | 'alignment' | 'justification'>,
+	table: Pick<Table, 'style' | 'indentTwips' | 'alignment' | 'justification' | 'bidiVisual'>,
 	catalog: TableStyleCatalog | undefined,
 ): TableLevel {
 	const own: TableLevel = {
@@ -35,8 +35,26 @@ export function resolveTableLevelProperties(
 			{},
 		),
 	);
-	const styled = resolve(table.style || defaultStyleId(catalog.styles)) ?? {};
-	const alignment = own.alignment ?? styled.alignment;
+	// A table that names no style, or one the document does not define, takes the default table
+	// style's (Word centres it under a default style with `w:jc` center).
+	const styleId =
+		table.style && Object.hasOwn(catalog.styles, table.style)
+			? table.style
+			: defaultStyleId(catalog.styles);
+	const styled = resolve(styleId) ?? {};
+	// A right-to-left table (`w:bidiVisual`) reads its style's `start` and `end` as right and left,
+	// as for the table's own `w:jc`.
+	const styledAlignment =
+		styled.justification === 'start'
+			? table.bidiVisual
+				? 'right'
+				: 'left'
+			: styled.justification === 'end'
+				? table.bidiVisual
+					? 'left'
+					: 'right'
+				: styled.alignment;
+	const alignment = own.alignment ?? styledAlignment;
 	const justification = own.alignment !== undefined ? own.justification : styled.justification;
 	const indentTwips = own.indentTwips ?? styled.indentTwips;
 	return {

@@ -341,6 +341,7 @@ export function parseTable(
 		table.floating = floating;
 	}
 	Object.assign(table, readTableJustification(tblPr));
+	if (onOffElement(first(tblPr, 'bidiVisual')) === true) table.bidiVisual = true;
 	const indent = parseSignedTwips(getW(first(tblPr, 'tblInd'), 'w'));
 	if (indent !== undefined) table.indentTwips = indent;
 	const borders = parseTableBorders(first(tblPr, 'tblBorders'));

@@ -90,7 +90,7 @@ export function parseTableStyleCatalog(xml: string | XmlElement): TableStyleCata
 			...(rPr && { runFormatting: parseRunProperties(rPr) }),
 			...(cellMargins ? { cellMargins } : {}),
 			...(indentTwips !== undefined ? { indentTwips } : {}),
-			...readTableJustification(tblPr),
+			...readTableJustification(tblPr, first(element, 'trPr')),
 			...(rowBandSize !== undefined ? { rowBandSize } : {}),
 			...(colBandSize !== undefined ? { colBandSize } : {}),
 			...(Object.keys(cell).length ? { cellFormatting: cell } : {}),

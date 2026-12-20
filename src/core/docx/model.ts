@@ -144,6 +144,11 @@ export interface Table {
 	alignment?: 'left' | 'center' | 'right';
 	/** The exact `w:tblPr/w:jc` value (`ST_JcTable`, including `start`/`end`); `alignment` is derived from it. */
 	justification?: StJcTable;
+	/**
+	 * `w:bidiVisual`, a right-to-left table, so a table style's `start` and `end` alignment read as
+	 * right and left. Read only: the file's own `w:bidiVisual` is kept on save.
+	 */
+	bidiVisual?: true;
 	indentTwips?: SignedTwips;
 	borders?: import('./table-model').TableBorders;
 	/** `w:tblStyle/@w:val`; conditional formatting resolves through `tableStyles` without flattening. */
