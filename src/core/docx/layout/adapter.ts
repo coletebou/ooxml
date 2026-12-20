@@ -1639,8 +1639,19 @@ export function adaptDocumentModel(
 						}
 						// A continuous break to another paper size still starts a new page: its mark
 						// stays on the table's page like a new-page mark (M-74 p. 16).
+						// The mark hangs below the body when the continuous section's first paragraph starts a new
+						// page anyway.
+						const following = blocks[end];
 						if (nextSectionStart === 'continuous' && !changesPaper)
-							return [{ ...block, afterTableSectionBreak: true }];
+							return [
+								{
+									...block,
+									afterTableSectionBreak: true,
+									...(following?.kind === 'paragraph' && following.pageBreakBefore
+										? { beforePageSectionBreak: true as const }
+										: {}),
+								},
+							];
 						if (nextSectionStart === 'continuous')
 							return [{ ...block, beforePageSectionBreak: true }];
 						return nextSectionStart === 'nextPage'
