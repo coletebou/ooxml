@@ -588,7 +588,9 @@ function measureParagraph(
 		if (trailingSpacePx > 0) followingPx -= trailingSpacePx;
 		return { followingPx, beforeDecimalPx: beforeDecimalPx ?? followingPx };
 	}
-	const hangingStopPx = !rtl && firstLineExtraPx < 0 ? leftPx : undefined;
+	// The hanging indent is the implicit stop of a right-to-left paragraph too, at its start (right) indent: the line
+	// is laid out from the start margin and mirrored (see `mirrorTabbedLine`).
+	const hangingStopPx = firstLineExtraPx < 0 ? (rtl ? rightPx : leftPx) : undefined;
 	const placedTokens = () => placed.map((entry) => entry.token);
 	// Width of the punctuation hanging past each line's end, which alignment does not count.
 	const hangingPx = new Map<number, number>();
@@ -1410,18 +1412,40 @@ function measureParagraph(
 		// A line split around a float, compressed or past the margin keeps its natural spacing.
 		const keepsNaturalSpacing =
 			splitAt !== undefined || compressed !== line.fragments || line.pastMargin === true;
-		const alignment = keepsNaturalSpacing ? 'left' : effectiveAlign;
+		// Measured in Word 16: a line ending in a page or column break keeps its natural
+		// width with or without doNotExpandShiftReturn.
+		const unexpanded =
+			(index === lastIndex && !paragraph.justifySectionEnd) ||
+			softBreakLines?.has(index) === true ||
+			pageBreakAfterLine.has(index) ||
+			columnBreakAfterLine.has(index);
+		// The line a justified right-to-left paragraph does not fill starts at its start (right) edge, as in Word: it is
+		// laid out and mirrored like a right-aligned one.
+		const alignment = keepsNaturalSpacing
+			? 'left'
+			: rtl && effectiveAlign === 'justify' && unexpanded
+				? 'right'
+				: effectiveAlign;
 		const forgottenTabWidth = forgottenTabWidths?.get(index);
+		// A right-to-left paragraph measures its tab stops from the right margin: the line laid out
+		// from the start edge is mirrored, each part between tabs keeping its own bidi order (M-150:
+		// a right tab at the text width puts « Logo partenaire » against the left margin). Only
+		// lines whose indents match on both sides mirror onto the same stops.
+		const mirrored =
+			rtl &&
+			afterTabs.has(index) &&
+			!hole &&
+			splitAt === undefined &&
+			!compress &&
+			alignment !== 'justify' &&
+			Math.abs(startX - lineEnd(index)) < 0.5;
 		const aligned = alignFragments(
 			ordered,
 			alignmentWidth,
-			// Measured in Word 16: a line ending in a page or column break keeps its natural
-			// width with or without doNotExpandShiftReturn.
-			(index === lastIndex && !paragraph.justifySectionEnd) ||
-				softBreakLines?.has(index) === true ||
-				pageBreakAfterLine.has(index) ||
-				columnBreakAfterLine.has(index),
-			alignment,
+			unexpanded,
+			// The line is laid out from the start edge, so right (start) alignment needs no shift: mirroring puts it
+			// against the right edge.
+			mirrored && alignment === 'right' ? 'left' : alignment,
 			// Filling the width would squeeze the whole line into the part before the float.
 			!keepsNaturalSpacing && squeezedLines.has(index),
 			afterTabs.get(index),
@@ -1435,18 +1459,6 @@ function measureParagraph(
 		) {
 			alignSplitFragments(aligned, splitAt, width, availableWidth(index), effectiveAlign);
 		}
-		// A right-to-left paragraph measures its tab stops from the right margin: the line laid out
-		// from the start edge is mirrored, each part between tabs keeping its own bidi order (M-150:
-		// a right tab at the text width puts « Logo partenaire » against the left margin). Only
-		// lines whose indents match on both sides mirror onto the same stops.
-		const mirrored =
-			rtl &&
-			afterTabs.has(index) &&
-			!hole &&
-			splitAt === undefined &&
-			!compress &&
-			alignment !== 'justify' &&
-			Math.abs(startX - lineEnd(index)) < 0.5;
 		if (mirrored) mirrorTabbedLine(aligned, width, paragraph);
 		const end = aligned.at(-1);
 		// The legacy setting has already shifted this line using the forgotten tab width.
