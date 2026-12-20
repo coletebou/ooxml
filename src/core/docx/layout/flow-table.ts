@@ -64,6 +64,18 @@ export function tableKeepStartHeight(
 }
 import { drawingSizePage } from './float-relative-size';
 
+/**
+ * The height of a table whose rows are all heading rows, which moves on whole when it does not fit where
+ * it is (a table with only heading rows repeats none of them); undefined for any other table.
+ */
+export function headingTableHeightPx(
+	table: LayoutTable,
+	rowHeightPx: (row: LayoutTableRow) => number,
+): number | undefined {
+	if (table.rows.length === 0 || table.rows.some((row) => !row.isHeader)) return undefined;
+	return table.rows.reduce((sum, row) => sum + rowHeightPx(row), 0);
+}
+
 /** The previous pass put this float over an earlier in-flow table that cannot move below it. */
 function blocksEarlierTable(
 	cursor: PageCursor,

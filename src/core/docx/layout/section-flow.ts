@@ -7,12 +7,12 @@ import { PageCursor } from './page-cursor';
 import { endingParagraphSpacing, splitsCellFloatRow, type ColumnBalance } from './balance-columns';
 import type { FootnotePageArea } from './footnote-flow';
 import { placeParagraph } from './flow-paragraph';
-import { placeTable, tableKeepStartHeight } from './flow-table';
+import { headingTableHeightPx, placeTable, tableKeepStartHeight } from './flow-table';
 import { placeTextFrame } from './flow-text-frame';
 import { sameTextFrame } from './same-text-frame';
 import { layoutParagraph, type LineBoxFn, type ParagraphLayoutResult } from './paragraph-layout';
 import { cachedWrappedLayout } from './paragraph-cache';
-import { stackParagraphs } from './table-layout';
+import { layoutRow, stackParagraphs } from './table-layout';
 import { sameList, suppressesSpacing, widowControlEnabled } from './keep-rules';
 import type { TextMeasurer } from './measure';
 import type {
@@ -283,7 +283,12 @@ export class SectionFlow {
 		const key = `${index}:${this.cursor.columnWidthPx}`;
 		let cached = this.tableStartHeightCache.get(key);
 		if (cached === undefined) {
-			cached = tableKeepStartHeight(table, this.cursor.columnWidthPx, this.measurer, this.note);
+			// A table of heading rows only moves on whole, so a keep-with-next paragraph needs room for all of it.
+			cached =
+				headingTableHeightPx(
+					table,
+					(row) => layoutRow(row, this.cursor.columnWidthPx, this.measurer, this.note).heightPx,
+				) ?? tableKeepStartHeight(table, this.cursor.columnWidthPx, this.measurer, this.note);
 			this.tableStartHeightCache.set(key, cached);
 		}
 		return cached;
