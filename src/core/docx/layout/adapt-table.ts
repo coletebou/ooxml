@@ -1,5 +1,13 @@
 import { fixedTableGrid } from '../fixed-grid';
-import { rowColumnCount, rowSpanOf, tableColumnCount, tableGrid } from '../table-grid';
+import {
+	mergeOrigin,
+	rowColumnCount,
+	rowSpanOf,
+	tableColumnCount,
+	tableGrid,
+	type GridCell,
+	type TableGrid,
+} from '../table-grid';
 import { gridPrefixSums, spanWidth } from './grid-sums';
 import { spanOf } from '../table-grid';
 import {
@@ -427,6 +435,40 @@ export function adaptTable(
 	// A continuation can be on another page with no text of its own. Keep the
 	// visible cell's identity even when the page holding its start is unmounted.
 	const mergeOrigins = new Map<TableCell, string>();
+	// The cell that starts each vertical merge and its resolved fill, worked out once per merge as the
+	// rows are adapted top to bottom.
+	const origins = new Map<GridCell, GridCell>();
+	const originOf = (grid: TableGrid, entry: GridCell): GridCell => {
+		const above = entry.row > 0 ? grid.cellAt(entry.row - 1, entry.col) : undefined;
+		const origin = above ? (origins.get(above) ?? mergeOrigin(grid, above)) : entry;
+		origins.set(entry, origin);
+		return origin;
+	};
+	const fills = new Map<GridCell, string | undefined>();
+	const fillOf = (origin: GridCell): string | undefined => {
+		if (!fills.has(origin))
+			fills.set(
+				origin,
+				cssHex(
+					resolveCellVisuals(
+						table,
+						origin.cell,
+						{
+							row: origin.row,
+							lastRow: origin.row,
+							column: origin.col,
+							lastColumn: origin.col + origin.span - 1,
+							rowCount: table.rows.length,
+							columnCount,
+						},
+						model.tableStyles,
+						model.theme,
+						tableStyleFor(origin.row, origin.col, tableLookForRow(table, origin.row)),
+					).shadingFill,
+				),
+			);
+		return fills.get(origin);
+	};
 	// The last paragraph of the cell before, in document order, for contextual spacing.
 	let previousCellLast: LayoutParagraph | undefined;
 	const rows: LayoutTableRow[] = table.rows.map((row, rowIndex) => {
@@ -511,7 +553,17 @@ export function adaptTable(
 				const width =
 					gridWidth(start, span) ?? (cell.widthTwips ? twipsToPx(cell.widthTwips) : undefined);
 				const xPx = grid ? gridWidth(0, start) : undefined;
-				const fill = cssHex(visuals.shadingFill);
+				// Word fills the whole merged cell with the fill of the cell that starts it, resolved for that
+				// cell's own row (a first-row or band fill included); a continuation's own fill never shows.
+				const mergeEntry = merges?.rows[rowIndex]?.[cellIndex];
+				const mergeStart =
+					merges && cell.verticalMerge === 'continue' && mergeEntry
+						? originOf(merges, mergeEntry)
+						: undefined;
+				const fill =
+					mergeStart && mergeStart !== mergeEntry
+						? fillOf(mergeStart)
+						: cssHex(visuals.shadingFill);
 				// Layout can size a valid merge even if a different row prevents structure edits.
 				let rowSpan = 1;
 				if (cell.verticalMerge === 'restart') {
