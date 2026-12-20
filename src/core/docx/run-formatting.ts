@@ -10,10 +10,11 @@ import {
 } from './style-inheritance';
 
 /**
- * Word "toggle" run properties (ECMA-376 17.7.3): each level in the formatting
- * hierarchy that specifies the property flips its effective state, regardless
- * of the level's own boolean value, so two ancestor levels that both turn
- * bold "on" cancel back out to "off" (Word's documented double-toggle quirk).
+ * Word "toggle" run properties (ECMA-376 17.7.3): each style type (paragraph,
+ * table, character) resolves the property through its own basedOn chain, and
+ * each type whose value ends opposite to the document default flips it, so a
+ * paragraph style and a character style that both turn bold "on" cancel back
+ * out to "off" when the default is off. Direct run formatting is absolute.
  */
 const TOGGLE_KEYS = [
 	'bold',
@@ -265,10 +266,12 @@ function resolveBaseRun(
 	const overrides: RunFormatting = {};
 	applyOverrides(overrides, docDefaults);
 	if (paragraphStyle) applyOverrides(overrides, paragraphStyle);
+	// A bit is set where the paragraph style chain ends opposite to the document default.
 	let toggleMask = 0;
 	for (let i = 0; i < TOGGLE_KEYS.length; i++) {
 		const key = TOGGLE_KEYS[i]!;
-		if (Boolean(docDefaults[key]) !== Boolean(paragraphStyle?.[key])) toggleMask |= 1 << i;
+		const value = paragraphStyle?.[key];
+		if (value !== undefined && Boolean(value) !== Boolean(docDefaults[key])) toggleMask |= 1 << i;
 	}
 	const state: BaseRunState = { docDefaults, overrides, toggleMask, paragraph };
 	byStyleId.set(idKey, state);
@@ -306,27 +309,28 @@ export function resolveRunFormatting(
 		if (paragraphStyle) applyOverrides(result, paragraphStyle);
 	} else result = { ...base.overrides };
 	// Toggle properties (ECMA-376 §17.7.3): each style type (paragraph, table, character) resolves
-	// its value through its own basedOn chain; the types then combine by XOR with the document
-	// default. Direct formatting on the run sets the value outright, including an explicit off.
+	// its value through its own basedOn chain, the nearest style that sets it deciding. Direct
+	// formatting on the run sets the value outright, including an explicit off. Each chain starts
+	// from the document default, and each style type that ends opposite to it flips the default
+	// once. With caps or bold on in the defaults, a style that sets it off turns it off, one that
+	// sets it on keeps it on, a paragraph and a character style that both set it on keep it on,
+	// and two that both set it off turn it back on. With the property off in the defaults this is
+	// the XOR of the style types. `toggleMask` holds the paragraph chain's flips (see
+	// `resolveBaseRun`).
 	const toggleMask = base.toggleMask;
-	if (!tableStyle && !characterStyle) {
-		for (let i = 0; i < TOGGLE_KEYS.length; i++) {
-			const key = TOGGLE_KEYS[i]!;
-			const direct = run[key];
-			const state = direct !== undefined ? Boolean(direct) : (toggleMask & (1 << i)) !== 0;
-			if (state) result[key] = true;
+	for (let i = 0; i < TOGGLE_KEYS.length; i++) {
+		const key = TOGGLE_KEYS[i]!;
+		const direct = run[key];
+		let state: boolean;
+		if (direct !== undefined) state = Boolean(direct);
+		else {
+			const initial = Boolean(docDefaults[key]);
+			let flips = (toggleMask & (1 << i)) !== 0 ? 1 : 0;
+			if (tableStyle?.[key] !== undefined && Boolean(tableStyle[key]) !== initial) flips++;
+			if (characterStyle?.[key] !== undefined && Boolean(characterStyle[key]) !== initial) flips++;
+			state = flips % 2 === 1 ? !initial : initial;
 		}
-	} else {
-		for (let i = 0; i < TOGGLE_KEYS.length; i++) {
-			const key = TOGGLE_KEYS[i]!;
-			const direct = run[key];
-			const state =
-				direct !== undefined
-					? Boolean(direct)
-					: ((toggleMask & (1 << i)) !== 0) !==
-						(Boolean(tableStyle?.[key]) !== Boolean(characterStyle?.[key]));
-			if (state) result[key] = true;
-		}
+		if (state) result[key] = true;
 	}
 
 	if (characterStyle) applyOverrides(result, characterStyle);
