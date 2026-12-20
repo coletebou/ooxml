@@ -11,7 +11,12 @@ import {
 } from 'ooxml-core/docx/layout';
 import { smallCapsRuns } from 'ooxml-core/docx/ui';
 import { usesSyntheticItalic } from './print-font-style';
-import { typoLineGapEm, wordEastAsianLineMetrics } from 'ooxml-core/text';
+import {
+	designAscentEm,
+	designLineHeightEm,
+	typoLineGapEm,
+	wordEastAsianLineMetrics,
+} from 'ooxml-core/text';
 import {
 	createReferenceTextMeasurer,
 	REFERENCE_FONT_PX,
@@ -47,7 +52,7 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 	let reference: ReferenceTextMeasurer | undefined;
 	const widthCache = new Map<string, number>();
 	const unitWidthCache = new Map<string, number>();
-	const metricCache = new Map<string, { ascent: number; height: number }>();
+	const metricCache = new Map<string, { ascent: number; height: number; wordAscent: number }>();
 	const stackCache = new Map<string, string>();
 	const fallback = createFakeMeasurer();
 	let angsanaInstalled: boolean | undefined;
@@ -114,11 +119,19 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		} finally {
 			span.remove();
 		}
+		// A face whose fallback measures its line wrong carries its own line height. The browser still
+		// draws the fallback face, centred in the taller box as CSS centres it, so the ascent stays
+		// the browser's plus half the extra and the baseline is where the glyph lands.
+		const design = designLineHeightEm(font.family);
+		if (design !== undefined) height = design * referencePx;
 		const gap = height - fontBox;
-		const above = typoLineGapEm(font.family) > 0 ? gap / 2 : gap;
+		const above = design !== undefined || typoLineGapEm(font.family) > 0 ? gap / 2 : gap;
 		const metrics = {
 			ascent: (ascent + above) / referencePx,
 			height: height / referencePx,
+			// Word counts a face's whole line gap above its ascent when a list marker raises a line; a
+			// face with design metrics carries its own ascent.
+			wordAscent: designAscentEm(font.family) ?? (ascent + Math.max(0, gap)) / referencePx,
 		};
 		// Word lays an Office font's line out on its Windows metrics (and the hhea leading past
 		// them): ascent + descent + leading from the Office table. A browser that reads the hhea
@@ -133,7 +146,8 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 		// for a font Word draws with Calibri, in 3270) keeps its own height, as in Word, which
 		// has these fonts too; only its descent may follow the table.
 		const word = wordFaceVerticalMetrics(font.family, font.fallback);
-		if (word && !word.lineGap) {
+		// A face with design metrics keeps them: the table does not move its line.
+		if (word && !word.lineGap && design === undefined) {
 			const total = word.ascent + word.descent;
 			const off = Math.abs(metrics.height - total);
 			const own = wordOwnVerticalMetrics(font.family) !== undefined;
@@ -238,6 +252,11 @@ export function createCanvasMeasurer(options: CanvasMeasurerOptions = {}): TextM
 			const c = ctx();
 			if (!c) return fallback.lineHeightOf(font);
 			return metricsOf(c, font).height * font.sizePx;
+		},
+		wordAscentOf(font) {
+			const c = ctx();
+			if (!c) return fallback.lineHeightOf(font) * 0.8;
+			return metricsOf(c, font).wordAscent * font.sizePx;
 		},
 	};
 	return measurer;
