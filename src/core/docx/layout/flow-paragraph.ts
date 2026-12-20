@@ -55,6 +55,11 @@ export interface ParagraphPlacement {
 	hasExclusions?: (pageIndex: number) => boolean;
 	/** Notes referenced by these lines, laid out at the cursor's current column width. */
 	footnotes?: (lines: readonly LayoutLine[], includeUnanchored: boolean) => LayoutFootnoteBox[];
+	/**
+	 * Notes referenced by the lines of later paragraphs that a keep-with-next chain keeps with this one;
+	 * they must fit on the page with `requiredTogetherPx` too.
+	 */
+	chainFootnotes?: LayoutFootnoteBox[];
 }
 
 function precedingInFlowBlockIndex(blocks: LayoutColumnBox['blocks'], before: number): number {
@@ -179,7 +184,7 @@ export function placeParagraph(
 	if (requiredTogetherPx > 0 && placement.footnotes) {
 		cursor.holdFootnotes(
 			paragraph.id,
-			placement.footnotes(layout.lines, true),
+			[...placement.footnotes(layout.lines, true), ...(placement.chainFootnotes ?? [])],
 			requiredTogetherPx,
 			layout.lines[0]?.heightPx ?? 0,
 		);

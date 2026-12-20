@@ -376,8 +376,14 @@ export class SectionFlow {
 		);
 	}
 
-	/** Minimum height that must fit before `index` may start, walking a `keepNext` chain. */
-	private requiredKeepHeight(startIndex: number): number {
+	/**
+	 * Minimum height that must fit before `index` may start, walking a `keepNext` chain. `kept` receives each
+	 * paragraph the walk reaches with the lines of it the chain keeps on the page.
+	 */
+	private requiredKeepHeight(
+		startIndex: number,
+		kept?: (index: number, lines: readonly LayoutLine[]) => void,
+	): number {
 		let total = 0;
 		// Whether a note sits below the chain, the chain's own included.
 		let chainNoted = false;
@@ -434,6 +440,7 @@ export class SectionFlow {
 				const leadingLines = forced ? Math.min(widowLines, breakLine + 1) : widowLines;
 				const split = !block.keepLines && this.canSplitParagraph(block, layout);
 				const headLines = split ? leadingLines : forced ? breakLine + 1 : layout.lines.length;
+				kept?.(i, layout.lines.slice(0, headLines));
 				// The chain's last paragraph, keep lines or not, may end with its space after below the body, as
 				// any paragraph at a page end does.
 				total +=
@@ -454,13 +461,16 @@ export class SectionFlow {
 			if (this.canSplitParagraph(block, layout)) {
 				const widowLines = widowControlEnabled(block.widowControl) ? 2 : 1;
 				const minHeadLines = forced ? Math.min(widowLines, breakLine + 1) : widowLines;
+				kept?.(i, layout.lines.slice(0, minHeadLines));
 				total += before + this.leadingLinesHeight(layout, minHeadLines) - hangPx(minHeadLines);
 				break;
 			}
 			if (forced) {
+				kept?.(i, layout.lines.slice(0, breakLine + 1));
 				total += before + this.leadingLinesHeight(layout, breakLine + 1) - hangPx(breakLine + 1);
 				break;
 			}
+			kept?.(i, layout.lines);
 			if (chainEnds) {
 				total += before + layout.contentHeightPx - hangPx(layout.lines.length);
 				break;
@@ -893,14 +903,22 @@ export class SectionFlow {
 				0,
 				(firstLine?.yPx ?? layout.insetTopPx) - layout.insetTopPx,
 			);
+			// The footnotes of the lines a keep-with-next chain keeps on the page must fit with it, or Word moves
+			// the chain's head on with the paragraph that carries them.
+			const chainFootnotes: LayoutFootnoteBox[] = [];
+			const collectChainNotes = (at: number, lines: readonly LayoutLine[]) => {
+				const kept = this.blocks[at];
+				if (at > index && kept?.kind === 'paragraph' && kept.footnotes?.length)
+					chainFootnotes.push(...this.referenceFootnotes(kept, lines, true));
+			};
 			const keepNextChainPx =
 				block.keepNext && !inOverflowingKeepChain && !splittableKeepNext
-					? this.requiredKeepHeight(index) + leadingWrapGapPx
+					? this.requiredKeepHeight(index, collectChainNotes) + leadingWrapGapPx
 					: 0;
 			const keepNextAfterPx =
 				splittableKeepNext && !inOverflowingKeepChain
 					? (this.spacingAfterSuppressed(index) ? 0 : layout.spacingAfterPx) +
-						this.requiredKeepHeight(index + 1)
+						this.requiredKeepHeight(index + 1, collectChainNotes)
 					: 0;
 			const requiredTogetherPx =
 				keepNextChainPx > 0
@@ -960,6 +978,7 @@ export class SectionFlow {
 						? { suppressTrackBottomHyphenation: this.section.suppressTrackBottomHyphenation }
 						: {}),
 					requiredTogetherPx,
+					...(chainFootnotes.length ? { chainFootnotes } : {}),
 					...(moveOversizedKeepChain ? { moveOversizedKeepChain: true } : {}),
 					...(keepNextAfterPx > 0 ? { keepNextAfterPx } : {}),
 					reflow: (token, before, suppress) => this.layoutAtCursor(index, before, token, suppress),
