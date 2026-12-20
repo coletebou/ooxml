@@ -183,6 +183,42 @@ function characterPortions(
 	return portions;
 }
 
+/** Word's result of a text form field that holds no text: en spaces (U+2002) only. */
+const isBlankFormTextResult = (text: string) => text.length > 0 && /^\u2002+$/.test(text);
+const FORMTEXT_INSTR = /^\s*FORMTEXT(?:\s|$)/i;
+
+/**
+ * The runs of `paragraph` holding the result of a blank text form field (a FORMTEXT result of en
+ * spaces only, as Word writes one nobody filled in). A STYLEREF leaves them out, as Word does: a
+ * header's "Label: <STYLEREF> end" over a blank field prints "Label: end". A field holding text, and
+ * en spaces outside a form field, are kept.
+ */
+function blankFormTextRuns(paragraph: Paragraph): Set<number> | undefined {
+	let blank: Set<number> | undefined;
+	let group: number[] = [];
+	let text = '';
+	let instance: string | undefined;
+	const close = () => {
+		if (group.length && isBlankFormTextResult(text)) {
+			blank ??= new Set();
+			for (const index of group) blank.add(index);
+		}
+		group = [];
+		text = '';
+	};
+	paragraph.runs.forEach((run, index) => {
+		if (run.field && !run.fieldChar && FORMTEXT_INSTR.test(run.field.instr)) {
+			// Two simple fields side by side have no marker run between them, only different instance ids.
+			if (group.length && run.fieldInstanceId !== instance) close();
+			instance = run.fieldInstanceId;
+			group.push(index);
+			text += shownText(run);
+		} else close();
+	});
+	close();
+	return blank;
+}
+
 const inParagraphStyle = (paragraph: Paragraph, target: StyleTarget) =>
 	paragraph.style === target.id || (paragraph.style === undefined && target.isDefault === true);
 
@@ -268,20 +304,24 @@ export function styleRefSource(model: DocumentModel): StyleRefSource {
 		if (!paragraph) return [];
 		let found: StyleRefPortion[];
 		if (target.kind === 'character') found = characterPortions(paragraph, target.id, hidden, skip);
-		else
+		else {
 			// An empty paragraph in the style is a match too, which shows nothing, as in Word.
+			const blank = inParagraphStyle(paragraph, target) ? blankFormTextRuns(paragraph) : undefined;
 			found =
 				inParagraphStyle(paragraph, target) && !deletedWhole(paragraph)
 					? [
 							{
 								text: paragraph.runs
-									.map((run) => (hidden(run, paragraph) ? '' : shownText(run)))
+									.map((run, index) =>
+										hidden(run, paragraph) || blank?.has(index) ? '' : shownText(run),
+									)
 									.join(''),
 								from: 0,
 								to: paragraph.runs.length - 1,
 							},
 						]
 					: [];
+		}
 		if (reference.number && found.length) {
 			const label = number(paragraph, reference.numberOnly);
 			found = found.map((portion) => ({ ...portion, text: label ?? undefined }));
