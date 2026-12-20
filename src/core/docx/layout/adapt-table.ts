@@ -44,6 +44,7 @@ import {
 import { isEmptyParagraph } from '../paragraph-content';
 import { fontOf } from './paragraph-tokens';
 import { sameList } from './keep-rules';
+import { joinHiddenMarkParagraphs } from './hidden-mark-join';
 import { NO_TWIPS, ptToPx } from './units';
 import { reservedBorderPx } from './border-reserve';
 import type { TableLook, TableStyleConditionalFormatting } from '../table-model';
@@ -584,7 +585,7 @@ export function adaptTable(
 						lineSpacingTwips: NO_TWIPS,
 					};
 				};
-				const adaptedBlocks = blocks.map((block) =>
+				const adaptedAll = blocks.map((block) =>
 					block.type === 'paragraph'
 						? adaptCellParagraph(block)
 						: adaptTable(
@@ -595,6 +596,16 @@ export function adaptTable(
 								betweenBorders,
 							),
 				);
+				// A paragraph with a hidden mark runs on into the next one of its cell, as in the body; the last
+				// paragraph of a cell keeps its mark, so a cell is never left empty.
+				const hiddenDropped = joinHiddenMarkParagraphs(
+					blocks,
+					adaptedAll,
+					(block) => block === last,
+				);
+				const adaptedBlocks = hiddenDropped.size
+					? adaptedAll.filter((block) => !hiddenDropped.has(block))
+					: adaptedAll;
 				// Consecutive paragraphs of a cell with identical borders share one box, as in the body
 				// (M-123: bordered form lines in a cell; Word adds no border gaps between them).
 				groupParagraphBorders(adaptedBlocks, betweenBorders);
