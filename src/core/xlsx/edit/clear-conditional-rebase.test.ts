@@ -84,3 +84,34 @@ describe('Clear All and Clear Formats rebase conditional formats', () => {
 		expect(formats()[0]!.rules[0]!.formula).toBe('B1>5');
 	});
 });
+
+describe('rebaseConditionalFormat anchors at the bounding box and wraps rule offsets', () => {
+	const format = (refs: string[], formula: string) =>
+		({
+			ranges: refs.map(range),
+			rules: [{ type: 'expression', formula, style: { font: { bold: true } }, priority: 1 }],
+		}) as never;
+	const formulaOf = (f: { rules: unknown[] }) => (f.rules[0] as Rule).formula;
+
+	it('keeps the formula when the removed first range does not hold the bounding start', () => {
+		// Excel writes a rule's relative references against the top-left of the bounding box of all
+		// its ranges (A1 here, whichever range is listed first), so dropping C1:D2 leaves it at A1.
+		const next = rebaseConditionalFormat(format(['C1:D2', 'A1:A2'], 'C1<>""'), [range('A1:A2')]);
+		expect(formulaOf(next)).toBe('C1<>""');
+	});
+
+	it('moves the formula when the removed range held the bounding start', () => {
+		// The bounding start goes from A1 to A3 (not from C1, the first range's start, to A3).
+		const next = rebaseConditionalFormat(format(['C1:D2', 'A3:A4'], 'C1<>""'), [range('A3:A4')]);
+		expect(formulaOf(next)).toBe('C3<>""');
+	});
+
+	it('stores a reference moved past the last row modulo the grid, as the evaluator reads it', () => {
+		// A rule keeps offsets modulo the 1,048,576-row grid (compileRuleTemplate), so a move that
+		// pushes C600000 off the sheet wraps to row 75711 instead of becoming #REF!.
+		const next = rebaseConditionalFormat(format(['C1:C10'], 'C600000<>""'), [
+			range('C524288:C524297'),
+		]);
+		expect(formulaOf(next)).toBe('C75711<>""');
+	});
+});
