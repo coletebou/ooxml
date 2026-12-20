@@ -1,6 +1,7 @@
 // An embedded OLE object (`w:object`) is drawn at the size of its preview shape: the `width` and
 // `height` of its `v:shape` style, in whatever unit the style gives, else the size Word saved on the
-// object in twips.
+// object in twips. The reader marks every such picture, a legacy `.bin` object (no package payload)
+// included.
 import JSZip from 'jszip';
 import { describe, expect, it } from 'vitest';
 import { loadDocx } from './index';
@@ -75,5 +76,29 @@ describe('the size of an embedded OLE object', () => {
 		// A bare number is a coordinate in the shape's own space, not a length.
 		for (const style of ['width:96;height:48', 'width:1.2.3pt;height:-5pt', 'color:red'])
 			expect(await imageOf(object(style))).toMatchObject({ widthPx: 192, heightPx: 96 });
+	});
+});
+
+describe('the picture of an embedded OLE object is marked', () => {
+	it('for a legacy .bin object, which has no package payload', async () => {
+		const image = await imageOf(object('width:72pt;height:36pt'));
+		expect(image.embeddedObject).toBe(true);
+		expect(image.payload).toBeUndefined();
+	});
+
+	it('for an object that is an Office package, which has one', async () => {
+		const markup = object('width:72pt;height:36pt', 'Excel.Sheet.12').replace(
+			'r:id="rId10"/>',
+			'r:id="rId11"/>',
+		);
+		const image = await imageOf(markup);
+		expect(image.embeddedObject).toBe(true);
+		expect(image.payload).toMatchObject({ kind: 'officePackage' });
+	});
+
+	it('not for a plain picture', async () => {
+		const picture =
+			'<w:pict><v:shape id="_x0000_s2001" type="#_x0000_t75" style="width:72pt;height:36pt"><v:imagedata r:id="rId9" o:title=""/></v:shape></w:pict>';
+		expect((await imageOf(picture)).embeddedObject).toBeUndefined();
 	});
 });

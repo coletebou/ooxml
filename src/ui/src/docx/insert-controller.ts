@@ -63,6 +63,7 @@ import { pickOfficeIcon } from '../form/icon-picker';
 import { openOfficeAddIns } from '../ribbon/add-in-dialog';
 import { syncInstalledRibbonTabs } from '../ribbon/add-in-tabs';
 import { loadWordAddInSelection } from './add-in-selection-loader';
+import { isObjectDrawing } from './embedded-object';
 import { insertTextBox, selectedTextBox, updateTextBox } from './text-box-commands';
 import { focusView } from './focus-view';
 import type { PictureChangeHost } from './picture-change';
@@ -248,7 +249,7 @@ export class InsertController {
 				editable &&
 				selection instanceof NodeSelection &&
 				selection.node.type.name === 'image' &&
-				!selection.node.attrs.payload
+				!isObjectDrawing(selection.node)
 			)
 				this.pictureDialog.open(selection.from);
 		} else if (action.type === 'picture' && action.key === 'changePicture') {

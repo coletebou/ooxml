@@ -137,6 +137,12 @@ export interface InlineImage {
 	webVideo?: import('./web-video').WebVideoSpec;
 	/** A native 3D model or OLE package. The picture fields name its poster or icon. */
 	payload?: InlineDrawingPayload;
+	/**
+	 * Read from a `w:object` (an embedded OLE object, drawn from its preview picture), whatever the
+	 * object's part is: an OOXML package (`payload`) or a legacy `.bin` one, which has no payload. Its
+	 * run is saved as read, so the editor and its host keep picture edits off it.
+	 */
+	embeddedObject?: true;
 	/** Ink (`unsupported: "Ink"`): its strokes and InkML part; drawn and edited on the Draw tab. */
 	ink?: import('./ink').DocxInk;
 	/**

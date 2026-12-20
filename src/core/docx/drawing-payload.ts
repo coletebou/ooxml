@@ -102,6 +102,8 @@ export function parseOleDrawing(node: XmlElement, context: DrawingContext): Inli
 		...(title ? { altText: title, title } : {}),
 		...(preview ? {} : { unsupported: 'Embedded object' }),
 		...(payload ? { payload } : {}),
+		// Every object is marked, a legacy .bin one too (it has no payload).
+		embeddedObject: true,
 	};
 }
 

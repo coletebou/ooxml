@@ -4,6 +4,7 @@ import { DOMSerializer, type Node as ProseMirrorNode } from 'prosemirror-model';
 import type { Decoration, EditorView, NodeView } from 'prosemirror-view';
 import { NodeSelection } from 'prosemirror-state';
 import { closeHistory } from 'prosemirror-history';
+import { isObjectDrawing } from './embedded-object';
 import { createResizeHandle } from './resize-handle';
 import { schema } from './schema';
 import { chartNodeSpec } from 'ooxml-core/docx/ui';
@@ -246,7 +247,7 @@ export function imageNodeView(cache: ImageMediaCache, options: ImageNodeViewOpti
 				return;
 			}
 			const pos = getPos();
-			if (pos !== undefined && view.editable && !node.attrs.payload) options.editPicture?.(pos);
+			if (pos !== undefined && view.editable && !isObjectDrawing(node)) options.editPicture?.(pos);
 		});
 		const handle = createResizeHandle('dve-picture-handle', {
 			...sizeOf(node, view, getPos, options),

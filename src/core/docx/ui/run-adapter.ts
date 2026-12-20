@@ -126,6 +126,7 @@ export function runToInlineNodes(
 					diagram: run.image.diagram ? JSON.stringify(run.image.diagram) : null,
 					chart: run.image.chart ? JSON.stringify(run.image.chart) : null,
 					payload: run.image.payload ? JSON.stringify(run.image.payload) : null,
+					embeddedObject: run.image.embeddedObject === true,
 					shape: run.image.shape ? JSON.stringify(run.image.shape) : null,
 					ink: run.image.ink ? JSON.stringify(run.image.ink) : null,
 					legacyInk: run.image.legacyInk ? JSON.stringify(run.image.legacyInk) : null,
@@ -306,6 +307,8 @@ export function appendInlineNode(runs: TextRun[], child: ProseMirrorNode): void 
 				...(typeof child.attrs.payload === 'string'
 					? { payload: JSON.parse(child.attrs.payload) }
 					: {}),
+				// After `payload`, as the parser's run has it.
+				...(child.attrs.embeddedObject === true ? { embeddedObject: true as const } : {}),
 				...(typeof child.attrs.shape === 'string' ? { shape: JSON.parse(child.attrs.shape) } : {}),
 				...(typeof child.attrs.ink === 'string' ? { ink: inkAttr(child.attrs.ink) } : {}),
 				...(typeof child.attrs.legacyInk === 'string'

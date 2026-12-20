@@ -5,6 +5,7 @@ import { closeHistory } from 'prosemirror-history';
 import { NodeSelection, type EditorState } from 'prosemirror-state';
 import type { Node as ProseMirrorNode } from 'prosemirror-model';
 import type { EditorView } from 'prosemirror-view';
+import { isObjectDrawing } from './embedded-object';
 import {
 	drawingWrapOf,
 	formatPicture,
@@ -45,7 +46,7 @@ export function isPictureNode(node: ProseMirrorNode | null | undefined): node is
 		!node.attrs.shape &&
 		!node.attrs.chart &&
 		!node.attrs.diagram &&
-		!node.attrs.payload &&
+		!isObjectDrawing(node) &&
 		!node.attrs.textBoxEditable &&
 		(node.attrs.vmlFloat || node.attrs.pictureFill || !node.attrs.relId),
 	);

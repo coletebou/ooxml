@@ -100,6 +100,8 @@ export const imageNodeSpec: NodeSpec = {
 		chart: { default: null },
 		/** The native GLB or embedded Office package paired with this preview. */
 		payload: { default: null },
+		/** The picture of an embedded OLE object (`w:object`), kept as read. */
+		embeddedObject: { default: false },
 		/** A drawing shape (`ShapeSpec`) as JSON; drawn as SVG by the shape node view. */
 		shape: { default: null },
 		/** Ink (`DocxInk`) as JSON; drawn as SVG and edited on the Draw tab. */
