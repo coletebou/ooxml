@@ -128,6 +128,8 @@ export default defineConfig([
 			'docx/editor': 'src/docx/editor.ts',
 			visio: 'src/visio/index.ts',
 			'parse-worker': 'src/visio/parse-worker.ts',
+			// Plays Word metafile pictures back off the main thread.
+			'docx-metafile-worker': 'src/docx/metafile-worker.ts',
 			'clipboard-worker': 'src/visio/clipboard-worker.ts',
 			'stencil-worker': 'src/visio/stencil-worker.ts',
 			'xlsx-open-worker': 'src/xlsx/xlsx-open-worker.ts',
