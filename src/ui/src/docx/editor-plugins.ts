@@ -14,6 +14,7 @@ import {
 	type FieldSelection,
 	forcesTrackChanges,
 	formFieldGuardPlugin,
+	paragraphMarkFormatPlugin,
 	positionalTabInputPlugin,
 	symbolFontPlugin,
 	tableStructureGuardPlugin,
@@ -152,6 +153,8 @@ export function bodyPlugins(host: BodyPluginHost): Plugin[] {
 			host.revisionIds,
 			() => host.forceTrackChanges?.() ?? false,
 		),
+		// After the track-changes plugin, so a tracked format change leaves the marks alone.
+		paragraphMarkFormatPlugin(),
 		// After tracked changes, which redo a deletion as a revision that keeps the text.
 		bookmarkAnchorsPlugin(),
 		bookmarkMarksPlugin(),

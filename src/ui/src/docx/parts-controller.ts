@@ -1,5 +1,5 @@
 import type { Block, DocumentModel, Note, NoteSelection, ReviewDisplayMode } from 'ooxml-core/docx';
-import type { FindStory } from 'ooxml-core/docx/ui';
+import { paragraphMarkFormatPlugin, type FindStory } from 'ooxml-core/docx/ui';
 import { TextSelection, type Plugin } from 'prosemirror-state';
 import { closeHistory, undo, redo } from 'prosemirror-history';
 import { runStylesPlugin } from './run-styles';
@@ -251,6 +251,8 @@ export class PartsController {
 					this.host.revisionIds?.(),
 					() => this.host.forcesTracking?.() ?? false,
 				),
+				// Formatting across a paragraph's end formats its mark, after tracking.
+				paragraphMarkFormatPlugin(),
 				reviewDisplayPlugin(this.reviewMode),
 				reviewRunMarksPlugin(this.reviewMode),
 				runStylesPlugin(() => this.host.model(), this.reviewMode),

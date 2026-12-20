@@ -146,3 +146,6 @@ export { pageGradientSvg, type PageFill } from '../page-fill';
 export { pagePatternSvg, type PagePattern } from '../page-pattern';
 export * from './track-table-rows';
 export * from './review-table-rows';
+// Formatting across a paragraph's end formats its mark.
+export * from './paragraph-mark-format';
+export { withParagraphMarkFormatting } from '../write-paragraph-mark-run';
