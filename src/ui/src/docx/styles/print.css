@@ -26,8 +26,9 @@
 		0 1px 3px #20212430,
 		0 4px 12px #20212420;
 	overflow: hidden;
-	/* Word kerns only runs that turn kerning on (w:kern); their own style says so. */
+	/* Word kerns and joins ligatures only in runs that ask for them (w:kern, w14:ligatures). */
 	font-kerning: none;
+	font-variant-ligatures: none;
 }
 .dve-print-column {
 	position: absolute;
