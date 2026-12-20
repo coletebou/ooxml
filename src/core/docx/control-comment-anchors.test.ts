@@ -5,7 +5,8 @@ import type { Paragraph } from './model';
 import { WORD_NS } from './xml';
 
 // Word refuses to open a file whose plain-text content control (combo box, drop-down list, plain
-// text, date, checkbox) holds a comment anchor in its w:sdtContent: such a control holds runs only.
+// text, date, checkbox, picture) holds a comment anchor in its w:sdtContent: such a control holds
+// runs only.
 const rel = 'http://schemas.openxmlformats.org/package/2006/relationships';
 const office = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const anchorEnd = (id: string) =>
@@ -115,6 +116,39 @@ it('widens a comment on part of a plain text control to the whole control', asyn
 	const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
 	for (const content of controlContents(xml)) expect(content).not.toMatch(/comment/);
 	expect(xml).toMatch(/<\/w:sdt><w:commentRangeEnd w:id="5"\/>/);
+});
+
+it('writes a comment that ends after a picture control outside the control', async () => {
+	const bytes = await fixture(
+		`<w:p><w:commentRangeStart w:id="9"/><w:r><w:t xml:space="preserve">Logo: </w:t></w:r>${control('<w:picture/>', 'Logo')}${anchorEnd('9')}</w:p>`,
+		['9'],
+	);
+	const { xml } = await chooseAndSave(bytes, 0, 'New logo');
+	for (const content of controlContents(xml)) expect(content).not.toMatch(/comment/);
+	expect(xml).toContain(`</w:sdtContent></w:sdt>${anchorEnd('9')}`);
+});
+
+it('widens a comment on part of a picture control to the whole control', async () => {
+	const bytes = await fixture(
+		`<w:p><w:r><w:t xml:space="preserve">Logo: </w:t></w:r>${control('<w:picture/>', 'Example Logo')}</w:p>`,
+		['6'],
+	);
+	const loaded = await loadDocx(bytes);
+	const paragraph = loaded.model.blocks[0] as Paragraph;
+	const [label, value] = paragraph.runs;
+	const runs = [
+		{ ...label!, commentIds: ['6'] },
+		{ ...value!, text: 'Example ', commentIds: ['6'] },
+		{ ...value!, text: 'Logo' },
+	];
+	const saved = await loaded.save({
+		...loaded.model,
+		blocks: [{ ...paragraph, runs }],
+		comments: [{ id: '6', author: 'Example Author', text: 'Note 6' }],
+	});
+	const xml = await (await JSZip.loadAsync(saved)).file('word/document.xml')!.async('string');
+	for (const content of controlContents(xml)) expect(content).not.toMatch(/comment/);
+	expect(xml).toMatch(/<\/w:sdt><w:commentRangeEnd w:id="6"\/>/);
 });
 
 it('keeps a comment on part of a rich text control inside the control, where Word allows it', async () => {

@@ -1,8 +1,8 @@
-// Comment anchors around plain-text content controls. A combo box, drop-down list, plain text, date
-// or checkbox control holds runs only: Word refuses to open a file with a w:commentRangeStart,
-// w:commentRangeEnd or comment reference run in such a control's w:sdtContent. The comment edges
-// that fall inside one are written just outside it instead, which widens a comment on part of the
-// control's text to the whole control.
+// Comment anchors around plain-text content controls. A combo box, drop-down list, plain text, date,
+// checkbox or picture control holds runs only: Word refuses to open a file with a
+// w:commentRangeStart, w:commentRangeEnd or comment reference run in such a control's
+// w:sdtContent. The comment edges that fall inside one are written just outside it instead, which
+// widens a comment on part of the control's text to the whole control.
 import type { ContentControlKind } from './content-control-model';
 import { rangeEndNodes, rangeStartNodes, type RangeEdge } from './write-ranges';
 import type { XmlDocument, XmlElement } from './xml';
@@ -13,6 +13,7 @@ const RUN_ONLY_CONTROLS: ReadonlySet<ContentControlKind> = new Set([
 	'dropDownList',
 	'date',
 	'checkbox',
+	'picture',
 ]);
 
 /**
