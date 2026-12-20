@@ -28,7 +28,7 @@ import { inFlow, type LayoutBlockBox, type LayoutFloatBox, type LayoutPageBox } 
 import type { LayoutReviewOptions } from './review-display';
 import { createTextBoxLayouts, type TextBoxLayouts } from './text-box-layout';
 import { mapStoryFields, refreshComputedFields } from '../field-updates';
-import { fieldName } from '../field-runs';
+import { continuesFieldResult, fieldName } from '../field-runs';
 import { fieldResultSpans } from '../field-result-spans';
 import { fieldResultLanguage } from '../run-language';
 import { NO_TWIPS, twipsToPx } from './units';
@@ -330,19 +330,23 @@ export function fillFields(
 		let changed = false;
 		const source = model.mailMerge ? p.runs : mergeFieldPlaceholders(p.runs);
 		if (source !== p.runs) changed = true;
-		const runs = source.map((run) => {
+		const runs = source.map((run, index) => {
 			if (!run.field) return run;
+			// Word often saves a field's last result over several runs (split at a proofing mark or
+			// a format change). The recalculated value replaces the whole result once, in its first
+			// run, as Word draws it: the rest of that result shows nothing ("Page 1", never "Page 11").
+			const continued = continuesFieldResult(source[index - 1], run);
 			const text = fieldDisplayText(run, paragraphValues);
 			// DATE/TIME are evaluated for the page's time, instead of again during adaptation.
 			const name = fieldName(run.field.instr);
 			if (name === 'DATE' || name === 'TIME') {
 				changed = true;
 				const { field: _field, ...plain } = run;
-				return { ...plain, text };
+				return { ...plain, text: continued ? '' : text };
 			}
 			if (text === run.text) return run;
 			changed = true;
-			return { ...run, text };
+			return { ...run, text: continued ? '' : text };
 		});
 		if (p.runs.some((run) => run.fieldChar === 'begin')) {
 			for (const span of fieldResultSpans(p.runs, { resultless: true })) {

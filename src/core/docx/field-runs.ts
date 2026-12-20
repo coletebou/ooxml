@@ -169,3 +169,25 @@ export function storyFieldResults(container: XmlElement): FieldResultMetadata {
 	visit(container);
 	return metadata;
 }
+
+/**
+ * Whether `run` carries on the result of the same field as `previous`, the run before it, so a
+ * recalculated value shows once, in the result's first run. A complex field's result runs sit
+ * together between its `separate` and `end` marker runs, so another field's result never follows
+ * one without a marker run in between; a simple field's result runs share their `fieldInstanceId`.
+ * A run of another tracked-change kind (a deleted run before an inserted one) is not a
+ * continuation: the review mode shows one of them, and that one must keep the value.
+ */
+export function continuesFieldResult(previous: TextRun | undefined, run: TextRun): boolean {
+	if (!previous?.field || !run.field || previous.field.instr !== run.field.instr) return false;
+	if ((previous.revision?.kind ?? null) !== (run.revision?.kind ?? null)) return false;
+	// Every result run of one field carries that field's flags (a locked field's lock).
+	if (
+		previous.fieldFlags?.locked !== run.fieldFlags?.locked ||
+		previous.fieldFlags?.dirty !== run.fieldFlags?.dirty
+	)
+		return false;
+	if (run.field.simple || previous.field.simple)
+		return run.fieldInstanceId !== undefined && run.fieldInstanceId === previous.fieldInstanceId;
+	return true;
+}

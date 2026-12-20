@@ -1,4 +1,5 @@
 import { hasHyphenationPatterns } from '../hyphenation-languages';
+import { continuesFieldResult } from '../field-runs';
 import { overridesTableStyleFontSizeAndJustification } from '../compatibility';
 import { withAutoTextColor } from './auto-text-color';
 import { resolveThemeFontReference } from '../default-theme';
@@ -528,6 +529,7 @@ export function adaptDocumentModel(
 		markLabel?: string,
 		tableStyleRun?: RunFormatting,
 		dropHyperlinkStyle = false,
+		continuesResult = false,
 	): { adapted: LayoutRun; formatting: RunFormatting | undefined } {
 		const name = run.field ? fieldName(run.field.instr) : '';
 		// SET assigns a bookmark; even a saved result occupies no space in Word's layout. Nor does
@@ -599,17 +601,20 @@ export function adaptDocumentModel(
 			noteText ??
 			formText ??
 			(run.field && !isFieldLocked(run) && (name === 'DATE' || name === 'TIME')
-				? dateFieldResult(
-						name,
-						run.field.instr,
-						now,
-						fieldResultLanguage(
-							run,
-							{ runCatalog, paragraphCatalog: catalog, paragraphStyleId },
-							formatting,
-						),
-						options.clockDefaults,
-					)
+				? // A date saved over several runs shows once, in its first run.
+					continuesResult
+					? ''
+					: dateFieldResult(
+							name,
+							run.field.instr,
+							now,
+							fieldResultLanguage(
+								run,
+								{ runCatalog, paragraphCatalog: catalog, paragraphStyleId },
+								formatting,
+							),
+							options.clockDefaults,
+						)
 				: run.equation
 					? equation
 						? ''
@@ -977,6 +982,11 @@ export function adaptDocumentModel(
 		const checkboxRuns = paragraph.runs.some((run) => run.formField?.kind === 'checkbox')
 			? checkboxRunsWithCodeFormatting(paragraph.runs)
 			: undefined;
+		const continuedResults = paragraph.runs.some((run) => run.field)
+			? new Set(
+					paragraph.runs.filter((run, at) => continuesFieldResult(paragraph.runs[at - 1], run)),
+				)
+			: undefined;
 		function adaptOperand(run: TextRun): LayoutRun[] {
 			const { adapted, formatting } = adaptRunWithFormatting(
 				run,
@@ -1002,6 +1012,7 @@ export function adaptDocumentModel(
 					if (object) return [{ text: '', sourceLength: 1, object }];
 				}
 				const dropHyperlinkStyle = tocHyperlinkRuns.has(run);
+				const continuesResult = continuedResults?.has(run) ?? false;
 				return symbolSegments(checkboxRuns?.get(run) ?? run).flatMap((segment) => {
 					const math = segment.equation;
 					const { adapted, formatting } = adaptRunWithFormatting(
@@ -1012,6 +1023,7 @@ export function adaptDocumentModel(
 						markLabel,
 						tableStyleRun,
 						dropHyperlinkStyle,
+						continuesResult,
 					);
 					if (segment.ruby && formatting && !formatting.vanish) {
 						const object =
