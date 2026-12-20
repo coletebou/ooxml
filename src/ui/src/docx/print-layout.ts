@@ -204,6 +204,25 @@ function styleFragment(
 	if (fragment.smallCaps && fragment.text)
 		appendSmallCaps(el, fragment.text, runFontSizePt(fragment.fontSizePt, !!fragment.script));
 	else el.textContent = fragment.text;
+	// An underlined or struck-through tab holds no text to draw the line under, so fill it with spaces
+	// clipped to its width. They sit in a child element, so the caret and click mapping (glyphRect,
+	// textOffset) keep using the tab's own box; they are not selectable, so a copy does not pick them
+	// up. A leader draws its own line.
+	if (!fragment.text && !fragment.leader && fragment.widthPx > 0 && lines.length) {
+		el.style.overflow = 'hidden';
+		const fill = el.ownerDocument.createElement('i');
+		fill.style.fontStyle = 'inherit';
+		fill.style.userSelect = 'none';
+		fill.setAttribute('aria-hidden', 'true');
+		const sizePx = ((fragment.fontSizePt ?? DEFAULT_FONT_SIZE_PT) * 96) / 72;
+		// A space is at least a fifth of the font size; condensed spacing narrows each one.
+		const spacePx = Math.max(
+			0.05 * sizePx,
+			0.2 * sizePx + (fragment.characterSpacingPx ?? 0) / (scale || 1),
+		);
+		fill.textContent = ' '.repeat(Math.ceil(fragment.widthPx / ((scale || 1) * spacePx)) + 1);
+		el.append(fill);
+	}
 }
 
 /**
