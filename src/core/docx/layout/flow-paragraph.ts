@@ -84,7 +84,17 @@ export function placeParagraph(
 	// Compatibility modes before 15 keep the space before of a `pageBreakBefore` paragraph.
 	const dropsSpaceBefore = () =>
 		cursor.atContinuationTop && !(paragraph.pageBreakBefore && placement.keepSpaceBeforePageBreak);
-	let spacingBeforePx = dropsSpaceBefore() ? 0 : placement.spacingBeforePx;
+	// Word gives a paragraph whose first content is a page break no space before, in mid page and at the page
+	// foot, so one holding only the break stays on a nearly full page instead of moving on and leaving a blank
+	// page. A space or text before the break keeps the space before. The space before that modes before 15 apply
+	// again after the break is still the placement's.
+	const firstLine = placement.layout.lines[0];
+	const startsWithPageBreak =
+		firstLine !== undefined &&
+		placement.layout.pageBreakAfterLine.has(0) &&
+		// A space before the break is trimmed from the line's fragments but still spans source text.
+		firstLine.sourceEnd <= firstLine.sourceStart;
+	let spacingBeforePx = dropsSpaceBefore() || startsWithPageBreak ? 0 : placement.spacingBeforePx;
 	// Retain the empty paragraph line after a terminal column break in the measured modes,
 	// and after a page break carrying the mark across a legacy section boundary.
 	const trailingBreakLine = (result: ParagraphLayoutResult): ParagraphLayoutResult => {
