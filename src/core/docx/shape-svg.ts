@@ -324,8 +324,23 @@ function appendShapeContent(
 				height: round(h + 2 * EFFECT_PAD),
 			});
 	}
-	const placement = transform ? appendSvg(parent, 'g', { transform }) : parent;
-	const group = appendSvg(placement, 'g', hasEffects ? { filter: `url(#${filterId})` } : {});
+	// An outer shadow with `rotWithShape="0"` (SmartArt's own) keeps its direction on the page, so
+	// the filter lies outside the rotation and flip, as in Word.
+	const fixedShadow =
+		!!hasEffects &&
+		!!transform &&
+		w >= 1 &&
+		h >= 1 &&
+		!!effects?.effects.some(
+			(effect) => effect.kind === 'outerShadow' && effect.rotateWithShape === false,
+		);
+	const shadowHost = fixedShadow ? appendSvg(parent, 'g', { filter: `url(#${filterId})` }) : parent;
+	const placement = transform ? appendSvg(shadowHost, 'g', { transform }) : shadowHost;
+	const group = appendSvg(
+		placement,
+		'g',
+		hasEffects && !fixedShadow ? { filter: `url(#${filterId})` } : {},
+	);
 	const look = shapeAppearance(spec, theme);
 	const gradient = (fill: DrawingFill | undefined, outline: boolean) => {
 		if (fill?.kind !== 'gradient') return;
