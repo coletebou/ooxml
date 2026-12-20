@@ -253,6 +253,36 @@ describe('rows spanned by a vertical merge', () => {
 		]);
 	});
 
+	it('grows the nearest spanned row above a last row of exact height', async () => {
+		// Five 20 px lines of merged text over a 20 px row and a row fixed at 20 px: the exact row cannot grow,
+		// so the first row takes the other 80 px.
+		const merged = ['m0', 'm1', 'm2', 'm3', 'm4'].map(p).join('');
+		const rows =
+			tr(tc(merged, '<w:vMerge w:val="restart"/>') + tc(p('a'))) +
+			tr(tc('<w:p/>', '<w:vMerge/>') + tc(p('b')), '<w:trHeight w:val="300" w:hRule="exact"/>') +
+			tr(tc(p('c')) + tc(p('d')));
+		const xml = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+		const { model } = await loadDocx(await packProbe(xml, undefined, 15, false));
+		const box = layoutDocumentModel(model, measurer).pages[0]?.columns[0]?.blocks[0];
+		if (box?.kind !== 'table') throw new Error('Expected the table');
+		expect(box.rows.map((row) => row.heightPx)).toEqual([80, 20, 20]);
+	});
+
+	it('skips every exact row below the first when the merge is taller than its rows', async () => {
+		const merged = ['m0', 'm1', 'm2', 'm3', 'm4', 'm5'].map(p).join('');
+		const exact = '<w:trHeight w:val="300" w:hRule="exact"/>';
+		const rows =
+			tr(tc(merged, '<w:vMerge w:val="restart"/>') + tc(p('a'))) +
+			tr(tc('<w:p/>', '<w:vMerge/>') + tc(p('b')), exact) +
+			tr(tc('<w:p/>', '<w:vMerge/>') + tc(p('c')), exact) +
+			tr(tc(p('d')) + tc(p('e')));
+		const xml = `<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid>${rows}</w:tbl>`;
+		const { model } = await loadDocx(await packProbe(xml, undefined, 15, false));
+		const box = layoutDocumentModel(model, measurer).pages[0]?.columns[0]?.blocks[0];
+		if (box?.kind !== 'table') throw new Error('Expected the table');
+		expect(box.rows.map((row) => row.heightPx)).toEqual([80, 20, 20, 20]);
+	});
+
 	it('keeps a merge that cannot fit the page in its first row, split across pages', async () => {
 		const fragments = await tables(120);
 		expect(fragments.length).toBeGreaterThan(1);

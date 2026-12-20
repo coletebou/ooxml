@@ -47,7 +47,11 @@ export class MergedRowPlan {
 				(natural[count - 1]?.borderBottomPx ?? 0);
 			const have = heights.slice(0, count).reduce((sum, h) => sum + h, 0);
 			if (need > have) {
-				heights[count - 1] = (heights[count - 1] ?? 0) + need - have;
+				// A row of exact height cannot grow to hold the merged text, so the nearest row above it that can
+				// grow takes the rest.
+				let target = count - 1;
+				while (target > 0 && covered[target]!.heightRule === 'exact') target--;
+				heights[target] = (heights[target] ?? 0) + need - have;
 			}
 		});
 		covered.forEach((row, at) => {
