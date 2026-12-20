@@ -791,7 +791,12 @@ export function adaptDocumentModel(
 		adapted.kerningThresholdPt = (formatting.kerningHalfPoints ?? 0) / 2;
 		if (formatting.positionHalfPoints !== undefined)
 			adapted.positionPx = (formatting.positionHalfPoints * 2) / 3;
-		if (ink && HEX_COLOR_RE.test(ink)) adapted.color = ink;
+		// Automatic text takes its color from what is drawn behind it, the highlight first (Word draws
+		// it over the run's shading): white on a dark one, black on a light one, also inside a dark
+		// cell whose own text is white.
+		const behind = !color && background !== undefined ? automaticTextColor(background) : undefined;
+		if (behind) adapted.color = behind;
+		else if (ink && HEX_COLOR_RE.test(ink)) adapted.color = ink;
 		if (textBorder) {
 			adapted.textBorder = {
 				...textBorder,
