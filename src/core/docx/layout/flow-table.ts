@@ -739,21 +739,21 @@ export function placeTable(
 					: undefined,
 				paragraphCuts,
 			);
+			// A cell that continues a vertical merge does not size the row, so its placeholder line alone
+			// keeps nothing of the row on the page.
+			const uncounted = remainingRow.uncounted;
+			const keepsLines = (split: RowLayout) =>
+				split.cells.some((cell, index) => cell.length > 0 && !uncounted?.[index]);
 			// An oversized row still keeps widows and orphans when its earlier lines fit on this page.
 			// Release the rule at the top only if otherwise the table would make no progress.
-			if (
-				fresh &&
-				widowCut !== undefined &&
-				widowCut < cut &&
-				!before.cells.some((cell) => cell.length)
-			)
+			if (fresh && widowCut !== undefined && widowCut < cut && !keepsLines(before))
 				({ before, after } = splitRowAtHeight(remainingRow, Math.max(0, cut)));
 			// Word moves a row whole when one of its cells keeps no line on this page while another
 			// cell does (measured: a single-spaced cell beside cells with space after).
 			if (
 				remainingRow === initial &&
 				!(cursor.atColumnTop && fragmentRows.every((item) => item.repeated)) &&
-				before.cells.some((cell) => cell.length) &&
+				keepsLines(before) &&
 				before.cells.some(
 					(cell, index) =>
 						!cell.length &&
@@ -766,11 +766,7 @@ export function placeTable(
 				remainingRow = layoutRow(row, cursor.columnWidthPx, measurer, note);
 				continue;
 			}
-			if (
-				!before.cells.some((cell) => cell.length) &&
-				cursor.atColumnTop &&
-				fragmentRows.every((row) => row.repeated)
-			) {
+			if (!keepsLines(before) && cursor.atColumnTop && fragmentRows.every((row) => row.repeated)) {
 				note(
 					'A table row cannot fit a line in an empty page/column and was placed without splitting.',
 				);
@@ -779,7 +775,7 @@ export function placeTable(
 				continue;
 			}
 			const previousWidth = cursor.columnWidthPx;
-			const placedPart = before.cells.some((cell) => cell.length);
+			const placedPart = keepsLines(before);
 			if (placedPart) putRow(before);
 			rowContinues = placedPart && Boolean(after);
 			startNewFragment();
