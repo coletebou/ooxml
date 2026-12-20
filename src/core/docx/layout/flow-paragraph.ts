@@ -328,9 +328,15 @@ export function placeParagraph(
 			// margin too: unlike the space after, they cannot run past it (#389).
 			const insetTop = opensFrame() ? layout.insetTopPx : 0;
 			const insetBottom = i === layout.lines.length - 1 ? layout.insetBottomPx : 0;
-			// Overhang at a trial limit can admit a line that makes the balancing trial fail.
+			// Overhang at a trial limit can admit a line that makes the balancing trial fail. The extra
+			// hangs only into the bottom margin, not over footnotes, the line's own included (held
+			// above): with notes below the body the line needs its full height above them.
 			const overhang =
-				line.extraBelowPx && !insetBottom && lineHeight(line, i) && cursor.allowsLineSpacingOverhang
+				line.extraBelowPx &&
+				!insetBottom &&
+				lineHeight(line, i) &&
+				cursor.allowsLineSpacingOverhang &&
+				!cursor.notesBelowBody
 					? line.extraBelowPx
 					: 0;
 			// In mode 15 the final space after must fit above a note area too; only the bottom margin
