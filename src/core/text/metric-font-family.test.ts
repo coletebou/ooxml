@@ -24,4 +24,12 @@ describe('metricFontFamily with a full face name', () => {
 		expect(metricFontFamily('Arial Narrow', roman)).toContain('Liberation Sans Narrow');
 		expect(metricFontFamily('Cambria', roman).endsWith('serif')).toBe(true);
 	});
+
+	it('puts the base family before its metric clones, so a machine that has it draws it', () => {
+		expect(metricFontFamily('Arial Bold')).toBe(
+			'"Arial Bold", "Arial", "Arimo", "Liberation Sans", sans-serif',
+		);
+		expect(metricFontFamily('Arial')).toBe('"Arial", "Arimo", "Liberation Sans", sans-serif');
+		expect(metricFontFamily('Zapf Bold')).toBe('"Zapf Bold", sans-serif');
+	});
 });
