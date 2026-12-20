@@ -585,7 +585,7 @@ export function placeTable(
 					continue;
 				}
 			}
-			if (footnotes && !keeps) {
+			if (footnotes && !keeps && footnotes.concerns(remainingRow)) {
 				const selected = footnotes.choose(remainingRow, cantSplit);
 				if (selected) {
 					if (selected.layout === remainingRow) {

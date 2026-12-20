@@ -200,6 +200,18 @@ export class TableFootnotes {
 			return lowest >= firstBottom ? lowest : limit;
 		});
 	}
+	/**
+	 * Whether the row needs the note-aware split. A row with no marker of its own, in a fragment that holds no
+	 * note yet, has nothing to keep together with a note, so the ordinary split decides (it also knows how a page
+	 * cuts a vertically merged cell; this one does not, and a note-free row beside a table's later note then ended
+	 * its page early).
+	 */
+	concerns(row: RowLayout): boolean {
+		if (this.fragment.size > 0) return true;
+		if (this.references(row).length > 0) return true;
+		this.cursor.holdFootnotes(this.table.id, [], 0);
+		return false;
+	}
 	/** Largest complete prefix that keeps each new marker with available note content. */
 	choose(
 		row: RowLayout,
