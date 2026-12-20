@@ -30,6 +30,12 @@ export interface TextMeasurer {
 	ascentOf?(font: LayoutFontSpec): number;
 	/** The font's average character width (`OS/2` `xAvgCharWidth`) in CSS pixels, when known. */
 	averageCharWidthOf?(font: LayoutFontSpec): number | undefined;
+	/**
+	 * The height above the baseline as Word counts it when a list marker raises a line, with the
+	 * face's whole line gap above its ascent. Without it a marker counts in its line's height like
+	 * the text beside it.
+	 */
+	wordAscentOf?(font: LayoutFontSpec): number;
 }
 
 /** A font's ascent and descent (together its single line height), for baseline alignment. */

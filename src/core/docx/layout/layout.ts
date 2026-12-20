@@ -76,6 +76,10 @@ function withoutFontLeading(measurer: TextMeasurer): TextMeasurer {
 		widthOf: (text, font) => measurer.widthOf(text, font),
 		lineHeightOf: (font) => measurer.lineHeightOf(font) - lead(font),
 		...(ascentOf ? { ascentOf: (font) => ascentOf.call(measurer, font) - lead(font) } : {}),
+		// The ascent Word counts for a list marker's raise loses the leading the same way.
+		...(measurer.wordAscentOf
+			? { wordAscentOf: (font) => measurer.wordAscentOf!(font) - lead(font) }
+			: {}),
 		...(measurer.averageCharWidthOf
 			? { averageCharWidthOf: (font) => measurer.averageCharWidthOf!(font) }
 			: {}),

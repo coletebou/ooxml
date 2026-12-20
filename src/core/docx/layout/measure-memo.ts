@@ -6,6 +6,8 @@ interface Face {
 	kerns?: Map<string, number>;
 	lineHeight?: number;
 	ascent?: number;
+	/** The ascent Word counts when a list marker raises a line. */
+	wordAscent?: number;
 	averageCharWidth?: number | undefined;
 }
 
@@ -98,6 +100,12 @@ export function memoizedMeasurer(
 		wrapped.ascentOf = (font) => {
 			const face = faceOf(memo, font);
 			return (face.ascent ??= source.ascentOf!(font));
+		};
+	// The ascent a list marker raises its line by (line-metrics.ts reads it).
+	if (source.wordAscentOf)
+		wrapped.wordAscentOf = (font) => {
+			const face = faceOf(memo, font);
+			return (face.wordAscent ??= source.wordAscentOf!(font));
 		};
 	if (source.averageCharWidthOf)
 		wrapped.averageCharWidthOf = (font) => {

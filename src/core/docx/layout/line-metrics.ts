@@ -178,6 +178,25 @@ export function tokenExtent(
 	return { above: ascent + shift, below: descent - shift, ascent, descent };
 }
 
+/**
+ * How much more of a token's face Word counts above the baseline than `tokenExtent` does (the
+ * face's whole line gap above its ascent), for the measurers that report it (`wordAscentOf`).
+ */
+function gapAbove(
+	token: BreakToken,
+	paragraph: LayoutParagraph,
+	fonts: LayoutFontSpec[],
+	measurer: TextMeasurer,
+): number {
+	const run = paragraph.runs[token.runIndex];
+	if (!measurer.wordAscentOf || (token.kind === 'object' && run?.object)) return 0;
+	const font = fonts[token.runIndex] ?? fontOf(run ?? { text: '' });
+	const sized = run?.script
+		? { ...font, sizePx: ptToPx(run.fontSizePt ?? DEFAULT_FONT_SIZE_PT) }
+		: font;
+	return measurer.wordAscentOf(sized) - fontMetrics(measurer, sized).ascent;
+}
+
 /** Where Word puts the baseline of a line with exact spacing, as a share of the line height. */
 const EXACT_BASELINE_RATIO = 0.8;
 
@@ -272,6 +291,15 @@ export function lineMetrics(
 	let textDescent = 0;
 	let textSizePx = markFont?.sizePx ?? 0;
 	let marker: { above: number; below: number; sizePx: number; symbol: boolean } | undefined;
+	// With a measurer that reports the ascent Word counts, a list marker beside text (or alone on a
+	// paragraph's last line) only raises the line's top, by how far its ascent passes the text's
+	// (below); any other measurer keeps the marker in the line as above.
+	const wordMarkers: LayoutFontSpec[] = [];
+	const wordMode = !!measurer.wordAscentOf && (hasText || lastLine);
+	// The text's ascent as Word counts it against a marker: its face's whole line gap above (the
+	// paragraph mark's, on a line with no text of its own).
+	let wordAbove =
+		wordMode && !hasText && markFont ? (measurer.wordAscentOf?.(markFont) ?? mark?.ascent ?? 0) : 0;
 	for (const { token } of placed) {
 		if (isSpacingNeutral(token)) continue;
 		const run = paragraph.runs[token.runIndex];
@@ -289,6 +317,10 @@ export function lineMetrics(
 			// A picture bullet stands on the baseline in place of its level's font, whose line
 			// height Word does not take (3395).
 			const picture = run.marker.picture;
+			if (wordMode && !picture) {
+				if (token.kind === 'word') wordMarkers.push(fonts[token.runIndex] ?? fontOf(run));
+				continue;
+			}
 			marker = picture
 				? { above: picture.heightPx, below: 0, sizePx, symbol: false }
 				: { ...extent, sizePx, symbol: normaliseFamily(run.fontFamily) === 'symbol' };
@@ -330,6 +362,8 @@ export function lineMetrics(
 		}
 		above = Math.max(above, extent.above);
 		below = Math.max(below, extent.below);
+		if (wordMode)
+			wordAbove = Math.max(wordAbove, extent.above + gapAbove(token, paragraph, fonts, measurer));
 		if (!run?.contentControlTagUncounted) countedAbove = Math.max(countedAbove, extent.above);
 	}
 	countedAbove = Math.min(countedAbove, above);
@@ -348,6 +382,16 @@ export function lineMetrics(
 	}
 	const lift = above - countedAbove;
 	above = countedAbove;
+	// Word raises a line by how far a list marker's ascent passes the text's: a Symbol bullet larger
+	// than the text beside it adds the same height at single, 1.5 and double spacing, and a smaller
+	// one adds nothing. Beside text the raise is not multiplied by the line spacing, the marker's
+	// descent does not count, and exact spacing ignores it. A line that holds only a number is as
+	// tall as the mark raised by the number, and Word applies the line spacing to that whole height.
+	let raise = 0;
+	for (const font of wordMarkers)
+		raise = Math.max(raise, (measurer.wordAscentOf?.(font) ?? 0) - wordAbove);
+	above += raise;
+	const scaledRaise = !hasText ? raise : 0;
 	const natural = above + below;
 	const rule = paragraph.lineSpacingRule ?? 'auto';
 	const spacingTwips = paragraph.lineSpacingTwips;
@@ -382,12 +426,16 @@ export function lineMetrics(
 	const spacingHeight = raisedByMarker
 		? Math.max(pictureFontHeight, unraisedHeight)
 		: Math.max(pictureFontHeight, textAscent + textDescent);
-	const autoHeight = Math.max(
-		objectAscent + below,
-		(pictureFontHeight || raisedByMarker) && multiple > 1 && spacingHeight < natural
-			? natural + (multiple - 1) * spacingHeight
-			: natural * multiple,
-	);
+	// The part of the line the spacing multiplies: all of it, but for a marker's raise beside text.
+	const spaced = natural - raise + scaledRaise;
+	const autoHeight =
+		Math.max(
+			objectAscent + below,
+			(pictureFontHeight || raisedByMarker) && multiple > 1 && spacingHeight < spaced
+				? spaced + (multiple - 1) * spacingHeight
+				: spaced * multiple,
+		) +
+		(raise - scaledRaise);
 	if (gridPitch && rule !== 'exact') {
 		const requested =
 			rule === 'atLeast'
