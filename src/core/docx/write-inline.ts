@@ -18,6 +18,7 @@ import { createContentControl, resetContentControl } from './write-content-contr
 import { changedPictureSources } from './changed-picture-sources';
 import { inlineSourceLookup } from './inline-source';
 import { takeSimpleFieldCommentEdges } from './simple-field-comments';
+import { takeControlCommentEdges } from './control-comments';
 import { writeFieldFlags } from './field-flags';
 import { isEquationElement, writeEquation } from './equation';
 import { chainOf } from './content-controls/chains';
@@ -324,10 +325,13 @@ export function buildInlineContent(
 			target = created.content;
 		} else container = newWrapper(doc, group, allocator);
 		if (group.kind === 'simpleField') writeFieldFlags(container, runAt(start).fieldFlags);
+		// A plain-text control holds runs only, so its comment edges go outside.
 		const edges =
 			group.kind === 'simpleField'
 				? takeSimpleFieldCommentEdges(doc, runs, start, index, opens, closes)
-				: { before: [], after: [] };
+				: group.kind === 'control'
+					? takeControlCommentEdges(doc, group.control.kind, start, index, opens, closes)
+					: { before: [], after: [] };
 		const parent = target ?? container;
 		if (oldContainers.size === 1 && onlyContainer)
 			containers.set(onlyContainer, (containers.get(onlyContainer) ?? new Set()).add(parent));
