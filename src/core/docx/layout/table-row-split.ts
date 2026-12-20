@@ -125,10 +125,13 @@ export function splitRowAtHeight(
 			split.after = split.after.map((box) => ({ ...box, yPx: box.yPx + padding.top }));
 		return split;
 	});
-	const anyAfter = splits.some((split) => split.after.length > 0);
+	// A cell the row height leaves out sizes neither fragment, and its line alone does not
+	// continue the row.
+	const counted = (index: number) => !row.uncounted?.[index];
+	const anyAfter = splits.some((split, index) => counted(index) && split.after.length > 0);
 	const beforeHeightPx = Math.max(
 		Math.min(cutHeightPx, row.minimumHeightPx ?? 0),
-		...splits.map((split) => split.beforeHeightPx),
+		...splits.map((split, index) => (counted(index) ? split.beforeHeightPx : 0)),
 	);
 	const before: RowLayout = {
 		heightPx: beforeHeightPx,
@@ -152,6 +155,7 @@ export function splitRowAtHeight(
 			...(row.borderBottomPx !== undefined ? { alignmentHeightPx: beforeHeightPx } : {}),
 		})),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
+		...(row.uncounted ? { uncounted: row.uncounted } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
 	};
 	// The rest of a merge's text continues below a row that grew to hold it (p08).
@@ -160,10 +164,11 @@ export function splitRowAtHeight(
 	// The tail of a cell story ends with the space after its last paragraph.
 	const afterHeightPx = Math.max(
 		row.mergedMinimum ? (row.minimumHeightPx ?? 0) - beforeHeightPx : (row.minimumHeightPx ?? 0),
-		...splits.map(
-			(split, index) =>
-				cellContentBottom(split.after, row.cellPadding?.[index]?.bottom ?? 0) +
-				split.afterTrailingPx,
+		...splits.map((split, index) =>
+			counted(index)
+				? cellContentBottom(split.after, row.cellPadding?.[index]?.bottom ?? 0) +
+					split.afterTrailingPx
+				: 0,
 		),
 	);
 	const after: RowLayout = {
@@ -195,6 +200,7 @@ export function splitRowAtHeight(
 			}),
 		),
 		...(row.cellPadding ? { cellPadding: row.cellPadding } : {}),
+		...(row.uncounted ? { uncounted: row.uncounted } : {}),
 		...(row.trailingPx ? { trailingPx: splits.map((split) => split.afterTrailingPx) } : {}),
 		...(row.borderBottomPx !== undefined ? { borderBottomPx: row.borderBottomPx } : {}),
 	};

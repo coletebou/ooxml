@@ -500,6 +500,12 @@ export interface LayoutTableCell {
 	mergeOriginId?: string;
 	/** Continuation carries just an unformatted source paragraph mark. */
 	bareMergeMark?: true;
+	/**
+	 * A continuation cell that the table grid merges with a cell above. Word sizes the row without its
+	 * paragraphs, whatever they hold. `false` is a continuation in a nested table, which has no
+	 * merged-row growth, so its lines still make room for the merged text.
+	 */
+	mergedContinuation?: boolean;
 	/** Rows a vertical merge starting at this cell covers (2 or more), for vertical alignment. */
 	rowSpan?: number;
 	/** Source child order including read-only nested table stories. */

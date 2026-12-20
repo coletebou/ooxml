@@ -623,6 +623,11 @@ export function adaptTable(
 					...(cell.verticalMerge ? { verticalMerge: cell.verticalMerge } : {}),
 					...(mergeOriginId ? { mergeOriginId } : {}),
 					...(bareMergeMark ? { bareMergeMark: true as const } : {}),
+					// A nested table has no merged-row growth, so its continuation lines still make room
+					// for the merged text there.
+					...(parentLayout !== undefined && cell.verticalMerge === 'continue'
+						? { mergedContinuation: false }
+						: {}),
 					...(mergeEdges ? { mergeEdges } : {}),
 					...(rowSpan > 1 ? { rowSpan } : {}),
 					...(cell.sourceBlocks ? { blocks: cellBlocks } : {}),

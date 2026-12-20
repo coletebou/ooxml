@@ -36,6 +36,11 @@ export interface RowLayout {
 	/** Space after the last paragraph of each cell (px): it belongs to the end of the story, so a
 	 * continuation fragment keeps it even though the paragraph boxes do not carry it. */
 	trailingPx?: number[];
+	/**
+	 * Cells left out of the row height (they continue a vertical merge), so a row fragment split from
+	 * this row leaves them out too.
+	 */
+	uncounted?: boolean[];
 	rotatedCells?: ReadonlyMap<number, RotatedTableCell>;
 }
 
@@ -145,6 +150,8 @@ export function hidesVerticalMergeContinuation(
 ): boolean {
 	return (
 		cell.verticalMerge === 'continue' &&
+		// A nested table has no merged-row growth, so its continuation lines stay.
+		cell.mergedContinuation !== false &&
 		(row.heightPx === undefined ||
 			(row.heightRule === 'atLeast' && cell.bareMergeMark) ||
 			cell.paragraphs.some((paragraph) => paragraph.runs.some((run) => run.text.trim() !== '')))
@@ -327,17 +334,20 @@ export function layoutRow(
 		};
 	});
 	// The text of a vertically merged cell is sized with the rows it spans, not with its first row.
+	const spanned = (index: number) => (row.cells[index]?.rowSpan ?? 1) > 1;
 	// Without an authored minimum height, the cells a merge continues into do not size their row
 	// either (M-131: an empty 11 pt paragraph with 8 pt after left in a continued cell; Word's row
 	// holds only its other cell). A minimum-height row keeps their metrics (#843).
+	const continues = (index: number) =>
+		row.cells[index]?.mergedContinuation === true ||
+		(row.cells[index]?.mergedContinuation === undefined &&
+			!rowMinHeight &&
+			row.cells[index]?.verticalMerge === 'continue');
+	// A split of this row leaves those cells out too, unless no other cell counts.
+	const skipContinuations = laidOut.some((_, index) => !spanned(index) && !continues(index));
 	const content = Math.max(
 		0,
-		...laidOut.map((cell, index) =>
-			(row.cells[index]?.rowSpan ?? 1) > 1 ||
-			(!rowMinHeight && row.cells[index]?.verticalMerge === 'continue')
-				? 0
-				: cell.heightPx,
-		),
+		...laidOut.map((cell, index) => (spanned(index) || continues(index) ? 0 : cell.heightPx)),
 	);
 	// Word reserves the row's largest cell margins and its widest top edge around the minimum.
 	// Without the border frame model the text is still set below each cell's top edge
@@ -367,6 +377,9 @@ export function layoutRow(
 		geometry,
 		...(rotatedCells ? { rotatedCells } : {}),
 		...(trailing.some((px) => px > 0) ? { trailingPx: trailing } : {}),
+		...(skipContinuations && laidOut.some((_, index) => continues(index))
+			? { uncounted: laidOut.map((_, index) => continues(index)) }
+			: {}),
 		...(laidOut.some((cell) => cell.tables.length)
 			? { cellTables: laidOut.map((cell) => cell.tables) }
 			: {}),
