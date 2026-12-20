@@ -31,6 +31,9 @@ export interface RowLayout {
 	cellTables?: LayoutTableBox[][];
 	/** Final physical edge reserved until a following row shares it. */
 	borderBottomPx?: number;
+	/** The largest top plus bottom inset of the row's cells (margins and a reserved top border):
+	 * an "at least" height is the text area inside it. */
+	insetPx?: number;
 	/** Vertical cell margins apply to every physical row fragment. */
 	cellPadding?: { top: number; bottom: number }[];
 	/** Space after the last paragraph of each cell (px): it belongs to the end of the story, so a
@@ -368,11 +371,15 @@ export function layoutRow(
 		exactHeightPx === undefined ? Math.max(content, minimumHeightPx) : exactHeightPx + bottomMargin;
 	if (frameBorders && exactHeightPx === undefined)
 		for (const cell of geometry) cell.alignmentHeightPx = heightPx;
+	// What an "at least" height adds around the text area: the cell margins and the top border. "Exact"
+	// rows are unchanged.
+	const insetPx = ownMinimumHeightPx ? ownMinimumHeightPx - rowMinHeight : 0;
 	const trailing = laidOut.map((cell) => cell.trailingPx);
 	return {
 		heightPx,
 		...(minimumHeightPx ? { minimumHeightPx } : {}),
 		...(minimumHeightPx > ownMinimumHeightPx ? { mergedMinimum: true as const } : {}),
+		...(insetPx > 0 ? { insetPx } : {}),
 		cells: laidOut.map((cell) => cell.boxes),
 		geometry,
 		...(rotatedCells ? { rotatedCells } : {}),
@@ -387,4 +394,4 @@ export function layoutRow(
 	};
 }
 
-export { splitRowAtHeight, type RowSplit } from './table-row-split';
+export { splitRowAtHeight, type RowSplit, type RowSplitRules } from './table-row-split';

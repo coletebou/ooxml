@@ -7,6 +7,7 @@ import { independentNoteStories, measuredNoteReferences } from './table-note-sto
 import { layoutBorderedRow, TableFragmentBorders } from './table-border-layout';
 import { nestedFrameProfile, tableFrameWidth } from './nested-frame-profile';
 import { cellParagraphs } from './table-cell-layout';
+import { rowSplitRules, rowStartHeightPx } from './table-row-start';
 import { TableFootnotes } from './table-footnotes';
 import type { ReferenceFootnotes } from './reference-footnotes';
 import { PageCursor } from './page-cursor';
@@ -45,7 +46,19 @@ export function tableKeepStartHeight(
 		layoutBorderedRow(row, width, measurer, note, profile);
 	const first = measureRow(firstRow);
 	const keep = tableKeepNext(firstRow);
-	if (!keep?.wholeRow && !(firstRow.cantSplit && keep?.trailsRow)) return first.heightPx;
+	if (!keep?.wholeRow && !(firstRow.cantSplit && keep?.trailsRow)) {
+		// Word does not leave heading rows alone at a page foot, so a keep with next before them needs them and
+		// the least of the first body row that the table flow keeps there.
+		const firstBody = table.rows.findIndex((row) => !row.isHeader);
+		if (firstBody <= 0) return first.heightPx;
+		const body = table.rows[firstBody]!;
+		return table.rows
+			.slice(0, firstBody)
+			.reduce(
+				(sum, row) => sum + measureRow(row).heightPx,
+				rowStartHeightPx(body, measureRow(body), rowSplitRules(table)),
+			);
+	}
 	const rowKeeps = table.rows.map((row) => tableKeepNext(row));
 	return keptRowsHeight({ table, start: 0, first, rowKeeps, measureRow });
 }

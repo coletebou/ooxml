@@ -4,6 +4,7 @@ import type { LayoutParagraphBox } from './result';
 import type { RowLayout } from './table-layout';
 import { expectDefined } from '../expect-defined';
 import { PAGE_BOTTOM_TOLERANCE_PX } from './units';
+import { adjustForWidowOrphan } from './keep-rules';
 
 interface CellSplit {
 	before: LayoutParagraphBox[];
@@ -13,6 +14,17 @@ interface CellSplit {
 	afterTrailingPx: number;
 	/** The cell's final space after, when its whole story stays before the cut. */
 	beforeTrailingPx: number;
+	/** Widow and orphan control held back every line of the cell's first paragraph that fits by height. */
+	firstHeldBack?: boolean;
+}
+
+/**
+ * Where a row may split, as the table flow places it. Without these rules a split keeps every line that fits
+ * and moves no line for widow and orphan control.
+ */
+export interface RowSplitRules {
+	/** Whether a cell paragraph keeps widow and orphan control (on unless the paragraph turns it off). */
+	widowControl: (blockId: string) => boolean;
 }
 
 /** Splits one cell's already-laid-out paragraph boxes at `cutHeightPx`, never mid-line. */
@@ -21,12 +33,14 @@ export function splitCellAtHeight(
 	cutHeightPx: number,
 	trailingPx: number,
 	paragraphCuts?: ReadonlyMap<string, number>,
+	widowControl?: (blockId: string) => boolean,
 ): CellSplit {
 	const before: LayoutParagraphBox[] = [];
 	const after: LayoutParagraphBox[] = [];
 	let beforeHeightPx = 0;
 	let afterTrailingPx = 0;
-	for (const box of boxes) {
+	let firstHeldBack = false;
+	for (const [position, box] of boxes.entries()) {
 		// The same twip boundary can round differently through page geometry and cell padding.
 		const cut = (paragraphCuts?.get(box.blockId) ?? cutHeightPx) + PAGE_BOTTOM_TOLERANCE_PX;
 		const trailing = box === boxes.at(-1) ? trailingPx : 0;
@@ -40,7 +54,7 @@ export function splitCellAtHeight(
 			beforeHeightPx = Math.max(beforeHeightPx, contentBottom);
 			continue;
 		}
-		const beforeLines = box.lines.filter(
+		const fitting = box.lines.filter(
 			(line) =>
 				box.yPx +
 					line.yPx +
@@ -48,7 +62,18 @@ export function splitCellAtHeight(
 					(line === finalLine ? afterSpacing : 0) +
 					frameBottom <=
 				cut,
-		);
+		).length;
+		// A cell paragraph keeps widow and orphan control where the row splits, as in the body; a paragraph
+		// with a cut of its own has that cut already decided.
+		const kept =
+			widowControl && !paragraphCuts?.has(box.blockId)
+				? adjustForWidowOrphan(box.lines.length, fitting, widowControl(box.blockId))
+				: fitting;
+		if (position === 0 && kept === 0 && widowControl)
+			firstHeldBack = box.lines.some(
+				(line) => box.yPx + line.yPx + line.heightPx + frameBottom <= cut,
+			);
+		const beforeLines = box.lines.slice(0, kept);
 		const afterLines = box.lines.slice(beforeLines.length);
 		if (beforeLines.length) {
 			const bottom = beforeLines.at(-1)!.yPx + beforeLines.at(-1)!.heightPx;
@@ -81,6 +106,7 @@ export function splitCellAtHeight(
 		afterTrailingPx,
 		beforeTrailingPx: after.length || !before.length ? 0 : trailingPx,
 		...(after.length ? { afterOrigin } : {}),
+		...(firstHeldBack ? { firstHeldBack } : {}),
 	};
 }
 
@@ -103,6 +129,7 @@ export function splitRowAtHeight(
 	cutHeightPx: number,
 	cellCuts?: readonly number[],
 	paragraphCuts?: ReadonlyMap<string, number>,
+	rules?: RowSplitRules,
 ): RowSplit {
 	const splits = row.cells.map((cell, index) => {
 		const padding = row.cellPadding?.[index] ?? { top: 0, bottom: 0 };
@@ -114,11 +141,14 @@ export function splitRowAtHeight(
 					}),
 				)
 			: undefined;
+		// Nested tables run their own stories beside the cell's paragraphs; the rules stay with plain cells.
+		const plainCell = rules && !row.cellTables?.[index]?.length;
 		const split = splitCellAtHeight(
 			cell,
 			(cellCuts?.[index] ?? cutHeightPx) - padding.bottom,
 			row.trailingPx?.[index] ?? 0,
 			cuts,
+			plainCell ? rules.widowControl : undefined,
 		);
 		if (split.before.length) split.beforeHeightPx += padding.bottom;
 		if (split.after.length)
@@ -128,6 +158,14 @@ export function splitRowAtHeight(
 	// A cell the row height leaves out sizes neither fragment, and its line alone does not
 	// continue the row.
 	const counted = (index: number) => !row.uncounted?.[index];
+	// A cell whose first paragraph cannot start here holds the whole row back, the lines of the other cells
+	// too.
+	if (rules && splits.some((split, index) => counted(index) && split.firstHeldBack))
+		return splitRowAtHeight(
+			row,
+			0,
+			row.cells.map(() => 0),
+		);
 	const anyAfter = splits.some((split, index) => counted(index) && split.after.length > 0);
 	const beforeHeightPx = Math.max(
 		Math.min(cutHeightPx, row.minimumHeightPx ?? 0),
