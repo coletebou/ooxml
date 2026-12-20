@@ -192,6 +192,7 @@ export class TableFootnotes {
 			let lowest = limit;
 			for (const box of cell) {
 				if (!this.widowParagraphs.has(box.blockId) || this.stories.has(box.blockId)) continue;
+				if (this.movesMarker(box, limit - padding)) continue;
 				const at = paragraphWidowCut(box, limit - padding);
 				if (at !== undefined) lowest = Math.min(lowest, at + padding);
 			}
@@ -199,6 +200,21 @@ export class TableFootnotes {
 			const firstBottom = cell[0] && first ? cell[0].yPx + first.yPx + first.heightPx + padding : 0;
 			return lowest >= firstBottom ? lowest : limit;
 		});
+	}
+	/**
+	 * Whether a line this cut leaves for the next page carries a note marker of the paragraph. Word keeps the cut
+	 * the note's room gives there and does not carry a further line for widow control: a nine-line cell paragraph
+	 * with its marker on the ninth line splits 8/1 beside its notes where the rule would give 7/2.
+	 */
+	private movesMarker(box: RowLayout['cells'][number][number], limit: number): boolean {
+		const source = this.paragraphs.get(box.blockId);
+		if (!source) return false;
+		const bottom = box.tableFragmentBottomPx ?? box.tableFrameInsets?.bottom ?? 0;
+		return box.lines.some(
+			(line) =>
+				box.yPx + line.yPx + line.heightPx + bottom > limit + 1e-6 &&
+				line.fragments.some((fragment) => source.runs[fragment.runIndex]?.footnoteReferenceId),
+		);
 	}
 	/**
 	 * Whether the row needs the note-aware split. A row with no marker of its own, in a fragment that holds no
