@@ -1,5 +1,6 @@
 import { cellKey, rangeContains } from '../address';
 import { forEachCellInRange, getValue } from '../cells';
+import { compileWildcard } from '../formula/functions/wildcard';
 import { translateFormula } from '../formula/index';
 import { inTimePeriod } from '../time-period';
 import { iconIndex, literal, localTodaySerial, mergeDxf, scaleColor } from './cf-helpers';
@@ -191,10 +192,15 @@ export function createConditionalFormatEvaluator(
 			case 'beginsWith':
 			case 'endsWith': {
 				if (isCellError(value)) return false;
+				// The contains rules are SEARCH formulas in the file, so `*`, `?` and `~` are wildcards.
+				if (rule.type === 'containsText' || rule.type === 'notContainsText') {
+					// SEARCH fails on empty text, so a blank never contains anything, not even `*`.
+					const text = valueText(value);
+					const found = text !== '' && compileWildcard(rule.text).search(text) >= 0;
+					return found === (rule.type === 'containsText');
+				}
 				const text = valueText(value).toLowerCase();
 				const needle = rule.text.toLowerCase();
-				if (rule.type === 'containsText') return text.includes(needle);
-				if (rule.type === 'notContainsText') return !text.includes(needle);
 				if (rule.type === 'beginsWith') return text.startsWith(needle);
 				return text.endsWith(needle);
 			}
