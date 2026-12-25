@@ -8,6 +8,8 @@ import {
 import { linearToSrgb255, srgb255ToLinear } from '../color/color-linear';
 import type { DrawingColor } from './types';
 
+const CHANNEL_TRANSFORM = /^(red|green|blue)(Mod|Off)?$/u;
+
 /** Apply transforms in document order, keeping fractional channels until the final quantization. */
 export function orderedColorTransforms(
 	channels: { r: number; g: number; b: number },
@@ -19,6 +21,7 @@ export function orderedColorTransforms(
 	for (const transform of transforms) {
 		const { name, value } = transform;
 		const fraction = parseDrawingFraction(value);
+		const [, channelName, operation] = CHANNEL_TRANSFORM.exec(name) ?? [];
 		if (name === 'alpha' && fraction !== undefined) alpha = clampUnitInterval(fraction);
 		else if (name === 'alphaMod' && fraction !== undefined)
 			alpha = clampUnitInterval(alpha * fraction);
@@ -34,6 +37,17 @@ export function orderedColorTransforms(
 						: 1 - (1 - srgb255ToLinear(channel)) * fraction,
 				);
 			[r, g, b] = [mix(r), mix(g), mix(b)];
+		} else if (channelName) {
+			if (fraction === undefined) continue;
+			// In 0..255 units, as the fixed-order resolver, so rounding ties land the same way.
+			const apply = (channel: number) => {
+				if (operation === 'Mod') return Math.min(255, Math.max(0, channel * fraction));
+				if (operation === 'Off') return Math.min(255, Math.max(0, channel + 255 * fraction));
+				return 255 * clampUnitInterval(fraction);
+			};
+			if (channelName === 'red') r = apply(r);
+			else if (channelName === 'green') g = apply(g);
+			else b = apply(b);
 		} else {
 			const hsl = rgbToHsl(r, g, b);
 			if (name === 'comp') hsl.h = wrap(hsl.h + 180);
