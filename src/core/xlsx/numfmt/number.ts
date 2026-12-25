@@ -113,7 +113,11 @@ export function compileNumber(tokens: readonly Token[]): NumberPlan {
 const pad = (c: DigitChar): string => (c === '0' ? '0' : c === '?' ? ' ' : '');
 
 /** Distributes integer digits over the placeholders (extra digits go to the leftmost one). */
-function placeIntegers(digits: string, slots: readonly DigitChar[], grouping: boolean): string[] {
+export function placeIntegers(
+	digits: string,
+	slots: readonly DigitChar[],
+	grouping: boolean,
+): string[] {
 	const n = slots.length;
 	const out: string[] = slots.map((c, j) => {
 		const p = n - 1 - j;

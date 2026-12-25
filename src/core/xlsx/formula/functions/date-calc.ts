@@ -11,7 +11,8 @@ import {
 import { ERR, fail, type Value } from '../values';
 import { num } from './helpers';
 
-const MAX_SERIAL = 2_958_465;
+/** 9999-12-31 in the 1900 date system, the last date Excel accepts. */
+export const MAX_SERIAL = 2_958_465;
 
 /** A date serial argument: numbers and date text, truncated; negative or too large is #NUM!. */
 export function serialArg(value: Value | undefined): number {

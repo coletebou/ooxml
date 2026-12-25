@@ -134,6 +134,15 @@ describe('argument handling edge cases', () => {
 		expect(calc('SUMIF(A1:A6,"<>x5")', cells)).toBe(5);
 	});
 
+	it('criteria starting with # match text unless they name an error', () => {
+		const cells = { A1: '#urgent', A2: '#later', A3: '=NA()', A4: '#urgent', B1: 1, B2: 2, B4: 4 };
+		expect(calc('COUNTIF(A1:A4,"#urgent")', cells)).toBe(2);
+		expect(calc('COUNTIF(A1:A4,"#*")', cells)).toBe(3);
+		expect(calc('SUMIF(A1:A4,"#urgent",B1:B4)', cells)).toBe(5);
+		expect(calc('COUNTIF(A1:A4,"<>#urgent")', cells)).toBe(2);
+		expect(calc('COUNTIF(A1:A4,"#n/a")', cells)).toBe(1);
+	});
+
 	it('SUMIF resizes the sum range from its top-left cell', () => {
 		expect(calc('SUMIF(A1:A3,">0",B1)', { A1: 1, A2: 0, A3: 2, B1: 10, B2: 20, B3: 30 })).toBe(40);
 		expect(calc('SUMIFS(B1:B3,A1:A2,">0")', { A1: 1, B1: 1 })).toEqual(E.VALUE);
@@ -155,6 +164,13 @@ describe('argument handling edge cases', () => {
 		expect(calc('IF(TRUE,1,NOSUCH())')).toBe(1);
 		expect(calc('IFERROR(1/0,NOSUCH())')).toEqual(E.NAME);
 		expect(calcArray('IF({1,0},"y","n")', {}, 1, 2)).toEqual([['y', 'n']]);
+	});
+
+	it('IFERROR and IFNA take the matching element of an array fallback', () => {
+		const cells = { A1: 6, A2: 8, A3: 9, B1: 0, B2: 2, B3: 0, C1: 10, C2: 20, C3: 30 };
+		expect(calcArray('IFERROR(A1:A3/B1:B3,C1:C3)', cells, 3, 1)).toEqual([[10], [4], [30]]);
+		expect(calcArray('IFNA(MATCH({1,7,8},{1},0),{10,20,30})', {}, 1, 3)).toEqual([[1, 20, 30]]);
+		expect(calcArray('IFERROR(A1:A3/B1:B3,"x")', cells, 3, 1)).toEqual([['x'], [4], ['x']]);
 	});
 
 	it('text functions validate their arguments', () => {

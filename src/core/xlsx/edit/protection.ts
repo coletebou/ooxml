@@ -9,7 +9,8 @@ import { hashPassword, verifyPasswordHash } from '../../digest/index';
 export function legacyPasswordHash(password: string): string {
 	let hash = 0;
 	for (let i = 0; i < password.length; i++) {
-		const value = (password.charCodeAt(i) & 0xffff) << (i + 1);
+		// A rotation within 15 bits repeats every 15 places; a larger shift would overflow.
+		const value = (password.charCodeAt(i) & 0xffff) << ((i + 1) % 15);
 		hash ^= (value & 0x7fff) | (value >> 15);
 	}
 	hash ^= password.length;

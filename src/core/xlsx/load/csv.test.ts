@@ -31,6 +31,25 @@ describe('parseCsv', () => {
 	it('honours an explicit delimiter', () => {
 		expect(parseCsv('a|b|"c|d"', { delimiter: '|' })).toEqual([['a', 'b', 'c|d']]);
 	});
+
+	it('takes the delimiter from a leading sep= line and drops that line, as Excel does', () => {
+		const rows = [
+			['a', 'b,c'],
+			['1', '2'],
+		];
+		expect(parseCsv('sep=;\r\na;b,c\r\n1;2\r\n')).toEqual(rows);
+		// A delimiter that detection never tries, after a byte-order mark.
+		expect(parseCsv('\ufeffsep=|\na|b,c\n1|2\n')).toEqual(rows);
+		expect(detectDelimiter('sep=|\na,b\n1,2\n')).toBe('|');
+		expect(parseCsv('SEP=\t\ra\tb,c\r1\t2')).toEqual(rows);
+		// Only a whole first line is the hint, and an explicit delimiter keeps every line.
+		expect(parseCsv('sep=;x\n1;2\n')).toEqual([
+			['sep=', 'x'],
+			['1', '2'],
+		]);
+		expect(parseCsv('a,b\n1,2\nsep=;\n')).toEqual([['a', 'b'], ['1', '2'], ['sep=;']]);
+		expect(parseCsv('sep=;\n1,2\n', { delimiter: ',' })).toEqual([['sep=;'], ['1', '2']]);
+	});
 });
 
 describe('detectDelimiter', () => {
@@ -44,6 +63,17 @@ describe('detectDelimiter', () => {
 	it('prefers semicolons when commas are decimal separators', () => {
 		expect(detectDelimiter('price;qty\n1,5;2\n2,25;3\n')).toBe(';');
 		expect(detectDelimiter('"x;y",b\n"p;q",c\n')).toBe(',');
+	});
+
+	it('ignores a quote inside an unquoted field, as parsing does', () => {
+		const text = 'Monitor 24"\nname;qty\nA;1\n';
+		expect(detectDelimiter(text)).toBe(';');
+		expect(parseCsv(text)).toEqual([['Monitor 24"'], ['name', 'qty'], ['A', '1']]);
+		expect(detectDelimiter('\ufeff"a;b",c\n"d;e",f\n')).toBe(',');
+		// Doubled quotes stay inside a quoted field.
+		expect(detectDelimiter('"a "";;"" b",c\n"d;;",e\n')).toBe(',');
+		// A quoted field after a delimiter and a space still hides its contents.
+		expect(detectDelimiter('1, "a;b"\n2, "c;d"\n')).toBe(',');
 	});
 });
 

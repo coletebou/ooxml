@@ -1,3 +1,4 @@
+import { isErrorCode } from '../../model';
 import { compileWildcard } from './wildcard';
 import { check, compareScalars, finite, toBool, toNumber, toText } from '../coerce';
 import type { CallContext } from '../context';
@@ -115,7 +116,8 @@ export function makeCriteria(criteria: Scalar): (value: Scalar) => boolean {
 	const asNumber = parseNumberText(operandText);
 	const upper = operandText.toUpperCase();
 	const asBool = upper === 'TRUE' ? true : upper === 'FALSE' ? false : undefined;
-	const errorOperand = /^#/.test(operandText) ? operandText.toUpperCase() : undefined;
+	// Only the error names are errors: "#urgent" is ordinary text.
+	const errorOperand = isErrorCode(upper) ? upper : undefined;
 	if (op === '' || op === '=' || op === '<>') {
 		let test: (value: Scalar) => boolean;
 		if (operandText === '') {
