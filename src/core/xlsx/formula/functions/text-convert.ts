@@ -8,12 +8,22 @@ import { windows1252CodePoint, windows1252HighByte } from '../../../text/windows
 
 const C = 'Text';
 
+/** `toFixed` whose decimals past the 15th significant digit are zeros, not binary noise. */
+function toFixed15(abs: number, places: number): string {
+	const exponent = Number(abs.toExponential(14).split('e')[1]);
+	const exact = Math.min(places, Math.max(0, 14 - exponent));
+	const text = abs.toFixed(exact);
+	// From 1e21 up toFixed itself switches to exponent notation, which takes no padding.
+	if (exact === places || abs >= 1e21) return text;
+	return `${text}${exact === 0 ? '.' : ''}${'0'.repeat(places - exact)}`;
+}
+
 /** Formats with thousands separators and fixed decimals (FIXED, DOLLAR). */
 function fixed(value: number, decimals: number, commas: boolean): string {
 	const d = Math.trunc(decimals);
 	const rounded = roundTo(value, d, 'half');
 	const abs = Math.abs(rounded);
-	let text = abs.toFixed(Math.max(0, Math.min(d, 99)));
+	let text = toFixed15(abs, Math.max(0, Math.min(d, 99)));
 	if (commas) {
 		const [int = '', frac] = text.split('.');
 		text = int.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (frac !== undefined ? `.${frac}` : '');
