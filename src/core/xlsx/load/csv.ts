@@ -19,29 +19,51 @@ const CANDIDATES = [',', ';', '\t'] as const;
 function delimiterCounts(text: string, maxLines = 20): Map<string, number[]> {
 	const counts = new Map<string, number[]>(CANDIDATES.map((d) => [d, [0]]));
 	let quoted = false;
+	let fieldStart = true;
 	let lines = 1;
 	for (let i = 0; i < text.length && lines <= maxLines; i++) {
 		const char = text[i];
-		if (char === '"') quoted = !quoted;
-		else if (!quoted && (char === '\n' || char === '\r')) {
+		if (quoted) {
+			if (char !== '"') continue;
+			if (text[i + 1] === '"') i++;
+			else quoted = false;
+			continue;
+		}
+		// As in `parseCsv`, a quote only opens a quoted field at the field's start (not in `24"`).
+		if (char === '"' && fieldStart) {
+			quoted = true;
+			fieldStart = false;
+		} else if (char === '\n' || char === '\r') {
 			if (char === '\r' && text[i + 1] === '\n') i++;
 			if (i + 1 >= text.length) break;
 			lines++;
 			for (const list of counts.values()) list.push(0);
-		} else if (!quoted) {
+			fieldStart = true;
+		} else {
 			const list = counts.get(char ?? '');
+			// Spaces before a quote do not end the field start, so `1, "a;b"` keeps its `;` hidden.
+			if (char !== ' ') fieldStart = list !== undefined;
 			if (list) list[list.length - 1] = (list[list.length - 1] ?? 0) + 1;
 		}
 	}
 	return counts;
 }
 
+/** Removes a UTF-8 byte-order mark decoded as U+FEFF. */
+const stripBom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
+
+/** Excel's delimiter hint: a first line that is only `sep=` and one character (`sep=;`). */
+const SEP_LINE = /^sep=([^"\r\n])(?:\r\n|\r|\n|$)/i;
+
 /**
- * The delimiter that splits the most lines into the same, non-zero number of fields. On a tie,
- * tab beats semicolon beats comma: a consistent semicolon or tab is the separator, while commas
- * then are usually decimal separators or text.
+ * The delimiter a leading `sep=` line names; otherwise the one that splits the most lines into the
+ * same, non-zero number of fields. On a tie, tab beats semicolon beats comma: a consistent
+ * semicolon or tab is the separator, while commas then are usually decimal separators or text.
  */
-export function detectDelimiter(text: string): string {
+export function detectDelimiter(input: string): string {
+	const text = stripBom(input);
+	const hint = SEP_LINE.exec(text)?.[1];
+	if (hint !== undefined) return hint;
 	const preference = ['\t', ';', ','];
 	let best = { delimiter: ',', score: 0 };
 	for (const [delimiter, list] of delimiterCounts(text)) {
@@ -58,13 +80,14 @@ export function detectDelimiter(text: string): string {
 	return best.delimiter;
 }
 
-/** Removes a UTF-8 byte-order mark decoded as U+FEFF. */
-const stripBom = (text: string): string => (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
-
-/** Parses CSV text into rows of fields. A trailing line break does not add an empty row. */
+/**
+ * Parses CSV text into rows of fields. A trailing line break does not add an empty row. Without
+ * an explicit delimiter, a leading `sep=;` line sets it and is not a row, as when Excel opens one.
+ */
 export function parseCsv(input: string, options: CsvOptions = {}): string[][] {
-	const text = stripBom(input);
+	let text = stripBom(input);
 	const delimiter = options.delimiter ?? detectDelimiter(text);
+	if (options.delimiter === undefined) text = text.replace(SEP_LINE, '');
 	const rows: string[][] = [];
 	let row: string[] = [];
 	let field = '';
