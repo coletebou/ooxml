@@ -19,8 +19,8 @@ Moved (generalised, DOM-free):
 
 Not format-neutral, so they live with their product (all in this repository):
 
-- PowerPoint: the slide/element to Y.Map schema and its DOM-free sync (`collaboration-sync.ts`, `-reconcile`, `-live-patch*`, the `-text-*` codec, merge and session modules, `-assets`, `-departure`, `-load-origin`) are in `src/core/pptx/editor/render/`, with the field schema in `src/core/pptx/core/types/collaboration-field-schema.ts`. The editor-side modules (the inline editor and its DOM, `-shell-state`, `-presence-projector`, `-writeback`, `collaboration-options.ts` and `collaboration-owned-session.ts`) are in `src/ui/src/pptx/render/`.
-- Word: the `prosemirror-collab` client and authority (`CollaborationClient`, `CollaborationAuthority`, step batches), the identity and protocol modules and the Yjs variant (`yjs-collaboration.ts`) are in `src/core/docx/ui/collaboration*.ts`. They depend on ProseMirror steps. Word is on an authority/step protocol, PowerPoint on a CRDT; this area does not unify the two engines, it shares everything around them (see "Who uses what").
+- PowerPoint: the slide/element to Y.Map schema and its DOM-free sync (`collaboration-sync.ts`, `-reconcile`, `-live-patch-target`, the `-text-*` codec, merge and session modules, `-assets`, `-departure`, `-load-origin`) are in `src/core/pptx/editor/render/`, with the field schema in `src/core/pptx/core/types/collaboration-field-schema.ts`. The editor-side modules (the inline editor and its DOM, `-live-patch`, `-shell-state`, `-presence-projector`, `-writeback`, `collaboration-options.ts` and `collaboration-owned-session.ts`) are in `src/ui/src/pptx/render/`.
+- Word: the `prosemirror-collab` client and authority (`CollaborationClient`, `CollaborationAuthority`, step batches), the identity and protocol modules and the Yjs variant (`yjs-collaboration.ts`) are in `src/core/docx/ui/`. They depend on ProseMirror. Word has an authority/step protocol and a Yjs mode (the one its `collaboration` property uses), PowerPoint a CRDT; this area does not unify the engines, it shares everything around them (see "Who uses what").
 - Excel and Visio map their models to Yjs in their own areas (`ooxml-core/xlsx/collab`, `ooxml-core/visio/collab`, below).
 
 ## API
@@ -104,12 +104,12 @@ The document engine behind the contract still differs per product (Excel merges 
 
 The viewers are workspace members of this repository and import `ooxml-core/collab` directly; there is no separate adoption step.
 
-| Product    | Document engine                                                              | Where                                             |
-| ---------- | ---------------------------------------------------------------------------- | ------------------------------------------------- |
-| PowerPoint | Yjs slide schema, `createAssetSync`, shared presence and lifecycle helpers   | `src/core/pptx/editor/render/`, `src/ui/src/pptx` |
-| Word       | `prosemirror-collab` steps, shared identity, ordering and validation helpers | `src/core/docx/ui/collaboration*.ts`              |
-| Excel      | `ooxml-core/xlsx/collab` (field by field)                                    | `src/core/xlsx/collab/`, `src/ui/src/xlsx`        |
-| Visio      | `ooxml-core/visio/collab` (property by property)                             | `src/core/visio/collab/`, `src/ui/src/visio`      |
+| Product    | Document engine                                                                            | Where                                             |
+| ---------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| PowerPoint | Yjs slide schema, `createAssetSync`, shared presence and lifecycle helpers                 | `src/core/pptx/editor/render/`, `src/ui/src/pptx` |
+| Word       | `prosemirror-collab` steps or a Yjs mode, shared identity, ordering and validation helpers | `src/core/docx/ui/`                               |
+| Excel      | `ooxml-core/xlsx/collab` (field by field)                                                  | `src/core/xlsx/collab/`, `src/ui/src/xlsx`        |
+| Visio      | `ooxml-core/visio/collab` (property by property)                                           | `src/core/visio/collab/`, `src/ui/src/visio`      |
 
 The viewers keep only UI: cursor and selection rendering, the Share dialog, status chips and remote-selection decorations.
 
