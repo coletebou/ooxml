@@ -174,6 +174,26 @@ describe('formatValue: fractions', () => {
 	});
 });
 
+describe('formatValue: integer part of mixed fractions', () => {
+	it.each([
+		[1234.5, '#,##0 ?/?', '1,234 1/2'],
+		[-1234567.25, '#,##0 ??/??', '-1,234,567  1/4 '],
+		[999.999, '#,##0 ?/?', '1,000    '],
+		[1234.5, '#,##0 ?/8', '1,234 4/8'],
+		[12.5, '0,000 ?/?', '0,012 1/2'],
+		// A scaling or escaped comma is not a grouping comma.
+		[1234.5, '# ?/?,', '1234 1/2'],
+		[1234.5, '#\\,##0 ?/?', '1234, 1/2'],
+		// 15 significant digits, as in plain number formats.
+		[1234567890123456, '# ?/?', '1234567890123460    '],
+		[0.5, '#,##0 ?/?', '0 1/2'],
+		[1234.5, '# ?/?', '1234 1/2'],
+		[1e21, '0 #/#', '1000000000000000000000'],
+	])('%d with %s', (value, format, expected) => {
+		expect(fmt(value, format)).toBe(expected);
+	});
+});
+
 describe('isDateFormat', () => {
 	it.each([
 		['m/d/yyyy', true],
