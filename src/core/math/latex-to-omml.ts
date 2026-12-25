@@ -21,7 +21,7 @@ import type { Token } from './latex-omml-siblings';
 import { mergeSiblings, tokenize } from './latex-omml-siblings';
 import { parseCommand } from './latex-to-omml-commands';
 import type { LatexParserContext } from './latex-to-omml-constructs';
-import { parseScriptArgs, tryParseScripts } from './latex-to-omml-constructs';
+import { parseListAtom, parseScriptArgs, tryParseScripts } from './latex-to-omml-constructs';
 import { buildPrescript } from './latex-to-omml-environments';
 import type { OmmlNode } from './omml-to-mathml';
 
@@ -85,10 +85,13 @@ class LatexParser implements LatexParserContext {
 				// is the numerator, the rest of the group the denominator.
 				this.next();
 				const den = this.parseGroupRest();
-				const frac: OmmlNode = { 'm:num': this.wrapE(nodes), 'm:den': this.wrapE(den) };
+				// Key order is element order on save, and `m:fPr` comes first in CT_F.
+				const frac: OmmlNode = {};
 				if (tok.value === '\\atop') {
 					frac['m:fPr'] = { 'm:type': { '@_val': 'noBar' } } as unknown as OmmlNode;
 				}
+				frac['m:num'] = this.wrapE(nodes);
+				frac['m:den'] = this.wrapE(den);
 				return [{ 'm:f': frac }];
 			}
 			const node = this.parseAtom();
@@ -144,10 +147,12 @@ class LatexParser implements LatexParserContext {
 	}
 
 	public makeRun(text: string, normal = false): OmmlNode {
-		const run: OmmlNode = { 'm:t': text };
+		// Key order is element order on save, and `m:rPr` comes first in CT_R.
+		const run: OmmlNode = {};
 		if (normal) {
 			run['m:rPr'] = { 'm:nor': { '@_val': '1' } } as unknown as OmmlNode;
 		}
+		run['m:t'] = text;
 		return { 'm:r': run };
 	}
 
@@ -218,7 +223,7 @@ class LatexParser implements LatexParserContext {
 	public parseAll(): OmmlNode[] {
 		const nodes: OmmlNode[] = [];
 		while (this.peek()) {
-			const node = this.parseAtom();
+			const node = parseListAtom(this);
 			if (node) {
 				nodes.push(node);
 			}
