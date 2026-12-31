@@ -412,6 +412,26 @@ describe('conditional format rules', () => {
 		expect(values.map((_, i) => ends.at(i, 0) !== undefined)).toEqual([true, false, false]);
 	});
 
+	// Excel stores these rules as NOT(ISERROR(SEARCH(text,cell))) and ISERROR(SEARCH(text,cell)),
+	// so the text takes the SEARCH wildcards; begins/ends with compare LEFT/RIGHT literally.
+	it('honours SEARCH wildcards in contains rules only', () => {
+		const values = ['Item A-10', 'item b', 'A*10', 'a10'];
+		const hits = (type: 'containsText' | 'notContainsText' | 'beginsWith', text: string) => {
+			const cf = evaluator(column(values, [{ type, text, style: RED, priority: 1 }]));
+			return values.map((_, i) => cf.at(i, 0) !== undefined);
+		};
+		expect(hits('containsText', 'a*10')).toEqual([true, false, true, true]);
+		expect(hits('notContainsText', 'a*10')).toEqual([false, true, false, false]);
+		expect(hits('containsText', 'a?10')).toEqual([true, false, true, false]);
+		expect(hits('containsText', 'a~*10')).toEqual([false, false, true, false]);
+		expect(hits('beginsWith', 'a*')).toEqual([false, false, true, false]);
+		const blank = (type: 'containsText' | 'notContainsText') =>
+			evaluator(column([null, 'x'], [{ type, text: '*', style: RED, priority: 1 }]));
+		expect(blank('containsText').at(0, 0)).toBeUndefined();
+		expect(blank('containsText').at(1, 0)).toBeDefined();
+		expect(blank('notContainsText').at(0, 0)).toBeDefined();
+	});
+
 	it('evaluates blanks and errors', () => {
 		const values: CellValue[] = [null, '  ', 'x', { error: '#N/A' }];
 		const blanks = evaluator(column(values, [{ type: 'containsBlanks', style: RED, priority: 1 }]));

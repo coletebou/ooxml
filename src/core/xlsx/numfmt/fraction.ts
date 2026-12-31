@@ -1,3 +1,5 @@
+import { integerPart, toDigits } from './decimal';
+import { placeIntegers } from './number';
 import type { DigitChar, Token } from './types';
 
 type FracToken =
@@ -10,6 +12,8 @@ type FracToken =
 export interface FractionPlan {
 	tokens: FracToken[];
 	intDigits: DigitChar[];
+	/** Whether the integer part has thousands separators (`#,##0 ?/?`). */
+	grouping: boolean;
 	numDigits: DigitChar[];
 	/** Denominator placeholders (empty when the denominator is fixed). */
 	denDigits: DigitChar[];
@@ -42,6 +46,12 @@ export function compileFraction(tokens: readonly Token[], slash: number): Fracti
 	const plan: FractionPlan = {
 		tokens: [],
 		intDigits: [],
+		grouping: tokens.some(
+			(t, i) =>
+				t.t === 'comma' &&
+				tokens.slice(0, i).some(isDigit) &&
+				tokens.slice(i + 1, numStart).some(isDigit),
+		),
 		numDigits: [],
 		denDigits: [],
 		denWidth: denTokens.length,
@@ -133,7 +143,8 @@ export function renderFraction(value: number, plan: FractionPlan): { text: strin
 	// A sign is kept for a mixed fraction that rounds to zero ("-0"), not for a bare "0/1".
 	const zero = !hasInt && n === 0;
 	const blank = hasInt && n === 0;
-	const intText = hasInt ? padLeft(ip > 0 ? String(ip) : n === 0 ? '0' : '', plan.intDigits) : '';
+	const intDigits = ip > 0 ? integerPart(toDigits(ip)) : n === 0 ? '0' : '';
+	const intText = placeIntegers(intDigits, plan.intDigits, plan.grouping).join('');
 	const allHash = (slots: readonly DigitChar[]): boolean => slots.every((c) => c === '#');
 	const numHash = allHash(plan.numDigits);
 	// With `#` numerator digits Excel drops the separator after an empty integer ("1/2" for

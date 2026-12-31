@@ -76,8 +76,15 @@ function ifError(args: LazyArg[], ctx: CallContext, onlyNa: boolean): Value {
 		return v === null ? 0 : v;
 	};
 	if (value instanceof Matrix) {
-		let alt: Value | undefined;
-		return value.map((v) => (matches(v) ? toElement((alt ??= fallback())) : v));
+		let fetched: Value | undefined;
+		const mapped = value.map((v) => (matches(v) ? toElement((fetched ??= fallback())) : v));
+		const alt = fetched as Value | undefined;
+		if (!(alt instanceof Matrix)) return mapped;
+		// An array fallback pairs up with the value element by element.
+		return broadcastShape([value, alt], (r, c) => {
+			const v = pick(value, r, c);
+			return matches(v) ? pick(alt, r, c) : v;
+		});
 	}
 	return matches(value) ? fallback() : value;
 }

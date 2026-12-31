@@ -1,6 +1,7 @@
 import type { CallContext } from '../context';
 import { weekdayOf } from '../date-serial';
 import { ERR, fail, isError, type Value } from '../values';
+import { MAX_SERIAL } from './date-calc';
 import { num, scalar, spec } from './helpers';
 import type { FunctionSpec } from './types';
 
@@ -66,9 +67,11 @@ function workday(
 	let remaining = Math.trunc(days);
 	const step = remaining >= 0 ? 1 : -1;
 	if (weekend.size >= 7) fail(ERR.VALUE);
+	// The 1904 system counts from 1,462 days later, so its last date has a smaller serial.
+	const last = ctx.date1904 ? MAX_SERIAL - 1462 : MAX_SERIAL;
 	while (remaining !== 0) {
 		d += step;
-		if (d < 0) fail(ERR.NUM);
+		if (d < 0 || d > last) fail(ERR.NUM);
 		if (!weekend.has(weekdayOf(d, ctx.date1904)) && !holidays.has(d)) remaining -= step;
 	}
 	return d;
