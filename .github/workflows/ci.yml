@@ -54,6 +54,10 @@ env:
 
 jobs:
   plan:
+    # A fork's main is a copy of commits upstream's own nightly already checks: on a fork the schedule
+    # would run every job each night on an unchanged commit. Every other job needs the plan, so all but
+    # ci-success skip with it; pushes, pull requests and manual runs are not affected.
+    if: github.event_name != 'schedule' || github.repository == 'ChristopherVR/ooxml'
     runs-on: ubuntu-latest
     permissions:
       contents: read
