@@ -21,10 +21,12 @@ area3D, pie3D and surface3D from `c:view3D`, oblique or perspective projection, 
 ordering, flat face shading), so Word, Excel and Visio no longer draw them flat. Still open there:
 3-D data labels, floor/wall formatting, bar `c:shape` (cylinder, cone, pyramid), pie explosion and
 surface wireframe or contour modes; the three.js meshes stay in `src/ui/src/pptx/render`. Also open:
-region map ChartEx (`cx:geography` is modelled but not
-drawn), the Pareto cumulative line (unconfirmed), `c:userShapes` (parsed, not drawn) and pivot
+exact region map shapes (region map ChartEx is drawn, but over bundled, approximate country
+outlines unless the file carries a geography cache Office wrote), `c:userShapes` (parsed, not drawn) and pivot
 chart field buttons. Surface charts without a 3-D view still render the labelled frame; the 3-D painter has not been
 measured against Office renders. The [Office parity checklist](parity-checklist.md) carries these items.
+The Pareto cumulative line, listed here as unconfirmed on 2026-10-30, is drawn (`chart/pareto.ts`); neither it nor
+the region maps are claimed to match Office's pixels.
 
 ## How the numbers were made
 

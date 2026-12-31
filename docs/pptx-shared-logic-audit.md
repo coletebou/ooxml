@@ -54,7 +54,7 @@ to the core. Each binding adapts the shared controller or function; see the cont
 | `render/inspector/`                                           | Field descriptors for the Effects, Line, Size and Position, and Text Box inspector sections |
 | `web-components/` plus `ooxml-ui` chart and SmartArt elements | Chart data sheet, chart Format pane, insert chart and SmartArt dialogs, SmartArt text pane  |
 
-Fill inspector fields are still per binding.
+Fill inspector fields are shared too since 2026-11-16 (`render/inspector/shape-fill-fields.ts`).
 
 ## Remaining candidates and prerequisites
 
@@ -69,11 +69,11 @@ rectangles, without rotated geometry or effect extents.
 
 | Candidate in `src/ui/src/pptx/render`                  | Destination                                      | Required separation                                                                                                                                       |
 | ------------------------------------------------------ | ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `chart-date-format.ts` and chart number formatting     | Existing `xlsx/numfmt` plus shared chart adapter | Resolve Excel serial-60 behavior and format-code contracts before consolidation                                                                           |
+| `chart-date-format.ts` and chart number formatting     | Existing `xlsx/numfmt` plus shared chart adapter | Dates done (`chart/date-format.ts`); resolve Excel serial-60 behavior and format-code contracts before consolidation                                      |
 | Remaining SmartArt family layout approximations        | Neutral core diagram model/engine first          | Avoid treating the viewer's approximate family rendering as a complete layout engine                                                                      |
-| Font-picker catalogs and grouping                      | `ooxml-ui`                                       | Inject localization keys, theme/embedded fonts and product defaults                                                                                       |
+| Font-picker catalogs and grouping                      | `ooxml-ui`                                       | Done: `src/ui/src/fonts/catalog.ts`, which PowerPoint's `font-catalog.ts` adapts                                                                          |
 | Cross-product history contracts and `secure-random.ts` | Neutral editor / crypto areas                    | PowerPoint's `EditorHistory` is in core and its controller is shared (2026-10-23); agree cross-product snapshots and preserve strong RNG failure behavior |
-| `path-gradient-rect.ts`                                | `drawingml`                                      | Still emits SVG markup; the geometry already lives in `drawingml/rect-path-gradient.ts`                                                                   |
+| `path-gradient-rect.ts`                                | `drawingml`                                      | Done: a compatibility forward to `drawingml/rect-path-gradient.ts`                                                                                        |
 
 The chart number-format pattern moved to `chart/number-format-pattern.ts`. OMML equation converters are already in `math`. Preset shape evaluators and
 boolean operations already live in `geometry`. SmartArt interpreter compatibility

@@ -46,7 +46,7 @@ resolves each family in this order:
    (`isFontFamilyInstalledLocally` in `google-webfonts.ts`); `document.fonts.check` is not used
    because Chromium answers `true` for unknown families. An installed family is never requested.
 3. **Added by the reader.** File > Options > Custom fonts registers a `.ttf`, `.otf`, `.woff` or
-   `.woff2` file for the session (`ooxml-ui/fonts/custom-fonts.ts`). It is not stored.
+   `.woff2` file for the session (`src/ui/src/fonts/custom-fonts.ts`). It is not stored.
 4. **Downloaded** (the webfont fallback, below), when allowed.
 5. **Substituted.** The CSS list continues with the metric-compatible clone and the substitutes
    from `ooxml-core/text`, then a PANOSE-based generic family.
@@ -121,13 +121,13 @@ the font families its package declares from a few small parts (themes, Word's fo
 styles, Excel's style sheet, PowerPoint's presentation part, masters and first slides, Visio's face
 names; `readDeclaredFonts` in `ooxml-core/opc`, inflating only those parts) and injects an early
 stylesheet for the ones neither embedded nor installed (`prefetchWebfonts` in
-`ooxml-ui/fonts/webfonts.ts`, PowerPoint's `prefetchDeckWebfonts`, link id `<id>-prefetch`). The
+`src/ui/src/fonts/webfonts.ts`, PowerPoint's `prefetchDeckWebfonts`, link id `<id>-prefetch`). The
 CSS downloads while the parse runs, so the faces are usually ready by the time the short wait
 below begins. The browser only downloads font files for faces the page draws. The early link is
 kept for the open file and removed with the product's own link when downloads are turned off.
 
 Each PowerPoint binding calls `prepareDeckWebfonts` (`deck-webfont-readiness.ts`), and Word,
-Excel and Visio call `prepareWebfonts` (`ooxml-ui/fonts/webfonts.ts`), between parsing a file and
+Excel and Visio call `prepareWebfonts` (`src/ui/src/fonts/webfonts.ts`), between parsing a file and
 showing it. The wait is deliberately short (`WEBFONT_TIMEOUT_MS`, 150 ms, about the browser's own
 block period for `font-display: swap`): cached faces arrive inside it, and a first download on a
 slow network does not hold the document back:
