@@ -10,6 +10,7 @@ import type { LatexParserContext } from './latex-to-omml-constructs';
 import {
 	applyScripts,
 	parseFuncApplication,
+	parseListAtom,
 	parseScriptArgs,
 	parseTextArgument,
 } from './latex-to-omml-constructs';
@@ -74,7 +75,7 @@ function parseEnvBody(ctx: LatexParserContext): OmmlNode[][][] {
 			cell = [];
 			continue;
 		}
-		const atom = ctx.parseAtom();
+		const atom = parseListAtom(ctx);
 		if (atom) {
 			cell.push(atom);
 		}

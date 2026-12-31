@@ -24,6 +24,17 @@ export interface ScriptArgs {
 	hasSup: boolean;
 }
 
+/**
+ * Parse the next atom of a list that no brace opened. `parseAtom` leaves a `}` for the group that
+ * owns it; here there is none, so a loop over it would never advance.
+ */
+export function parseListAtom(ctx: LatexParserContext): OmmlNode | null {
+	if (ctx.peek()?.type === 'group_end') {
+		throw new Error('Unexpected "}"');
+	}
+	return ctx.parseAtom();
+}
+
 /** Consume up to one `_{...}` and one `^{...}` in either order (whitespace between is ignored). */
 export function parseScriptArgs(ctx: LatexParserContext): ScriptArgs {
 	const args: ScriptArgs = { sub: [], sup: [], hasSub: false, hasSup: false };
@@ -142,7 +153,7 @@ export function parseDelimiter(ctx: LatexParserContext): OmmlNode {
 			ctx.next();
 			break;
 		}
-		const node = ctx.parseAtom();
+		const node = parseListAtom(ctx);
 		if (node) {
 			inner.push(node);
 		}

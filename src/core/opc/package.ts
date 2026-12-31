@@ -17,6 +17,16 @@ function attr(tag: string, name: string): string | undefined {
 	return match ? (match[1] ?? match[2]) : undefined;
 }
 
+/** Inserts `child` as the last child of the `root` element, opening the root when self-closed. */
+function appendToRoot(xml: string, root: string, child: string): string {
+	const end = `</${root}>`;
+	if (xml.includes(end)) return xml.replace(end, () => `${child}${end}`);
+	return xml.replace(
+		new RegExp(`<${root}\\b((?:[^>"']|"[^"]*"|'[^']*')*?)\\s*/>`),
+		(_tag, attributes: string) => `<${root}${attributes}>${child}${end}`,
+	);
+}
+
 /**
  * Adds an `<Override>` for `partName` to `[Content_Types].xml` unless one exists. Plain string
  * surgery, so the rest of the part stays byte-identical.
@@ -31,7 +41,7 @@ export async function ensureContentTypeOverride(
 	for (const tag of xml.match(/<Override\b[^>]*\/>/g) ?? [])
 		if (attr(tag, 'PartName') === target) return;
 	const insertion = `<Override PartName="${target}" ContentType="${contentType}"/>`;
-	zip.file(CONTENT_TYPES_PATH, xml.replace('</Types>', `${insertion}</Types>`));
+	zip.file(CONTENT_TYPES_PATH, appendToRoot(xml, 'Types', insertion));
 }
 
 /**
@@ -74,7 +84,7 @@ export async function ensureRelationship(
 	let id = `rId${highest + 1}`;
 	if (used.has(id)) id = nextRelationshipId(used);
 	const insertion = `<Relationship Id="${id}" Type="${type}" Target="${target}"/>`;
-	zip.file(relsPath, xml.replace('</Relationships>', `${insertion}</Relationships>`));
+	zip.file(relsPath, appendToRoot(xml, 'Relationships', insertion));
 	return id;
 }
 

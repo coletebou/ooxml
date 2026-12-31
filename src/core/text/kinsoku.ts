@@ -59,12 +59,13 @@ const DEFAULTS: Record<KinsokuLanguage, KinsokuSets> = {
 /** The kinsoku language of a BCP 47 tag (`ja-JP`, `zh-CN`, `zh-TW`, `ko-KR`); undefined otherwise. */
 export function kinsokuLanguage(tag: string | undefined): KinsokuLanguage | undefined {
 	if (!tag) return undefined;
-	const lower = tag.toLowerCase();
-	const [primary] = lower.split(/[-_]/);
+	const [primary, ...subtags] = tag.toLowerCase().split(/[-_]/);
 	if (primary === 'ja') return 'ja';
 	if (primary === 'ko') return 'ko';
 	if (primary !== 'zh') return undefined;
-	return /-(hant|tw|hk|mo)(-|$)/.test(lower) ? 'zh-Hant' : 'zh-Hans';
+	// An explicit script wins over the region: `zh-Hans-HK` is Simplified.
+	if (subtags.includes('hans')) return 'zh-Hans';
+	return subtags.some((part) => /^(hant|tw|hk|mo)$/.test(part)) ? 'zh-Hant' : 'zh-Hans';
 }
 
 /** A document's replacement set for one language (`w:noLineBreaksBefore` or `...After`). */

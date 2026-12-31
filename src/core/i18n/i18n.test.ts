@@ -19,14 +19,24 @@ describe('normalizeLocale', () => {
 		['zh_cn', 'zh-CN'],
 		['zh-Hans-CN', 'zh-CN'],
 		['zh-SG', 'zh-CN'],
+		['zh-Hans-HK', 'zh-CN'],
+		['zh_Hans_MO', 'zh-CN'],
 		['zh-TW', 'en'],
 		['zh-Hant', 'en'],
+		['zh-Hant-HK', 'en'],
 		['ja', 'en'],
 		['', 'en'],
 		[null, 'en'],
 		[undefined, 'en'],
 	])('%s -> %s', (input, expected) => {
 		expect(normalizeOfficeLocale(input)).toBe(expected);
+	});
+	it('never resolves a Simplified tag to a Traditional entry', () => {
+		expect(normalizeLocale('zh-Hans-HK', ['en', 'zh-TW', 'zh-CN'], 'en')).toBe('zh-CN');
+		expect(normalizeLocale('zh-Hans-HK', ['en', 'zh-TW'], 'en')).toBe('en');
+		expect(normalizeLocale('zh-Hans-HK', ['en', 'zh-CN'], 'en', { rejectedSubtags: ['hk'] })).toBe(
+			'en',
+		);
 	});
 	it('uses the supplied fallback and set', () => {
 		expect(normalizeLocale('it', ['de', 'fr'], 'fr')).toBe('fr');

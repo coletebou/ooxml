@@ -29,10 +29,33 @@ export function parseContentTypes(xml: string | undefined): ContentTypes {
 	return { defaults, overrides };
 }
 
+/** Lower-cased override names per override map, rebuilt when the map's size changes. */
+const lowerCaseIndexes = new WeakMap<
+	ReadonlyMap<string, string>,
+	{ size: number; index: Map<string, string> }
+>();
+
+/** The override declared for `partName` (leading slash); part names compare case-insensitively. */
+function overrideFor(types: ContentTypes, partName: string): string | undefined {
+	const exact = types.overrides.get(partName);
+	if (exact) return exact;
+	let cached = lowerCaseIndexes.get(types.overrides);
+	if (!cached || cached.size !== types.overrides.size) {
+		const index = new Map<string, string>();
+		for (const [name, contentType] of types.overrides) {
+			const lower = name.toLowerCase();
+			if (!index.has(lower)) index.set(lower, contentType);
+		}
+		cached = { size: types.overrides.size, index };
+		lowerCaseIndexes.set(types.overrides, cached);
+	}
+	return cached.index.get(partName.toLowerCase());
+}
+
 /** The content type of a part: its override if declared, else the default for its extension. */
 export function contentTypeForPart(types: ContentTypes, partName: string): string | undefined {
 	const overridePath = partName.startsWith('/') ? partName : `/${partName}`;
-	const override = types.overrides.get(overridePath);
+	const override = overrideFor(types, overridePath);
 	if (override) return override;
 	const extension = partName.split('.').pop()?.toLowerCase();
 	return extension ? types.defaults.get(extension) : undefined;

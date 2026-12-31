@@ -20,6 +20,17 @@ describe('kinsokuLanguage', () => {
 		expect(kinsokuLanguage('en-US')).toBeUndefined();
 		expect(kinsokuLanguage(undefined)).toBeUndefined();
 	});
+
+	it('lets an explicit script decide before the region', () => {
+		expect(kinsokuLanguage('zh-Hans-HK')).toBe('zh-Hans');
+		expect(kinsokuLanguage('zh-Hans-TW')).toBe('zh-Hans');
+		expect(kinsokuLanguage('zh-Hant-CN')).toBe('zh-Hant');
+	});
+
+	it('reads underscore-separated tags like hyphenated ones', () => {
+		expect(kinsokuLanguage('zh_TW')).toBe('zh-Hant');
+		expect(kinsokuLanguage('zh_Hant_HK')).toBe('zh-Hant');
+	});
 });
 
 describe('kinsokuSets', () => {

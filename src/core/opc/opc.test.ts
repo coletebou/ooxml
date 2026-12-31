@@ -78,6 +78,13 @@ describe('content types', () => {
 		expect(parseContentTypes(undefined).overrides.size).toBe(0);
 	});
 
+	it('matches override part names case-insensitively, before the extension default', () => {
+		const types = parseContentTypes(XML);
+		expect(contentTypeForPart(types, 'Word/Document.xml')).toBe('main+xml');
+		expect(contentTypeForPart(types, '/word/DOCUMENT.XML')).toBe('main+xml');
+		expect(contentTypeForPart(types, 'word/documents.xml')).toBe('application/xml');
+	});
+
 	it('adds a default only when absent and rebuilds valid XML', () => {
 		expect(ensureContentTypeDefault(XML, 'png', 'image/png')).toBe(XML);
 		const added = ensureContentTypeDefault(XML, 'gif', 'image/gif');
@@ -124,6 +131,29 @@ describe('zip-level helpers', () => {
 		const xml = await zip.file('word/_rels/document.xml.rels')!.async('string');
 		expect(xml).toContain('Target="numbering.xml"');
 		expect(xml).toContain('skipped.xml');
+	});
+
+	it('adds to a self-closed Relationships or Types root', async () => {
+		const zip = new JSZip();
+		const relsPath = 'word/_rels/document.xml.rels';
+		zip.file(relsPath, `<Relationships xmlns="${NS.rels}"/>`);
+		zip.file('[Content_Types].xml', `<Types xmlns="${NS.contentTypes}" />`);
+		const id = await ensureRelationship(zip, relsPath, RELATIONSHIP_TYPES.theme, 't.xml');
+		await ensureContentTypeOverride(zip, 'word/t.xml', 'theme+xml');
+		const rels = parseRelationships(await zip.file(relsPath)!.async('string'));
+		expect(rels.get(id)?.target).toBe('t.xml');
+		const types = parseContentTypes(await zip.file('[Content_Types].xml')!.async('string'));
+		expect(types.overrides.get('/word/t.xml')).toBe('theme+xml');
+	});
+
+	it('keeps quoted attribute values and replacement patterns intact when appending', async () => {
+		const zip = new JSZip();
+		const relsPath = 'word/_rels/document.xml.rels';
+		zip.file(relsPath, `<Relationships xmlns="${NS.rels}" data-note="a/>b"/>`);
+		const id = await ensureRelationship(zip, relsPath, RELATIONSHIP_TYPES.theme, 't$&.xml');
+		expect(await zip.file(relsPath)!.async('string')).toBe(
+			`<Relationships xmlns="${NS.rels}" data-note="a/>b"><Relationship Id="${id}" Type="${RELATIONSHIP_TYPES.theme}" Target="t$&.xml"/></Relationships>`,
+		);
 	});
 
 	it('finds the main document part from the package relationships', async () => {

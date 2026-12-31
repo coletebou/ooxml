@@ -110,8 +110,8 @@ function baseHex(color: DrawingColor, theme: DrawingColorTheme | undefined): str
 	}
 }
 
-/** The document-order variant does not apply gamma or the RGB channel transforms. */
-const NOT_IN_DOCUMENT_ORDER = /^(?:gamma|invGamma|red|green|blue)/u;
+/** The document-order variant does not apply gamma. */
+const NOT_IN_DOCUMENT_ORDER = /^(?:gamma|invGamma)$/u;
 
 function unappliedTransforms(color: DrawingColor, documentOrder = false): string[] {
 	return [...new Set(color.transforms.map((entry) => entry.name))].filter(

@@ -14,7 +14,7 @@ export interface NormalizeLocaleOptions {
 /**
  * Maps any BCP 47 tag (`_` or `-`, any case) to one of `supported`, else `fallback`. Resolution:
  * the exact tag; then its language alone (`de-AT` -> `de`); then a regional entry of the same
- * language (`zh`, `zh-Hans-CN`, `zh-SG` -> `zh-CN`) unless the tag carries a rejected subtag
+ * language (`zh`, `zh-Hans-HK`, `zh-SG` -> `zh-CN`) unless the tag carries a rejected subtag
  * (`zh-TW`, `zh-Hant`).
  */
 export function normalizeLocale<T extends string>(
@@ -31,11 +31,17 @@ export function normalizeLocale<T extends string>(
 	if (exact) return exact;
 	const base = find(language);
 	if (base) return base;
-	const rejected = options.rejectedSubtags ?? DEFAULT_REJECTED_SUBTAGS;
+	// An explicit `Hans` script wins over the default regions: `zh-Hans-HK` is Simplified.
+	const simplified = !options.rejectedSubtags && parts.includes('hans');
+	const rejected = options.rejectedSubtags ?? (simplified ? [] : DEFAULT_REJECTED_SUBTAGS);
 	if (parts.slice(1).some((part) => rejected.includes(part))) return fallback;
 	return (
-		supported.find((item) => item.toLowerCase().split('-')[0] === language && item.includes('-')) ??
-		fallback
+		supported.find((item) => {
+			const subtags = item.toLowerCase().split('-');
+			if (subtags[0] !== language || subtags.length < 2) return false;
+			// A Simplified tag never resolves to a Traditional entry (`zh-TW`, `zh-Hant`).
+			return !simplified || !subtags.some((part) => DEFAULT_REJECTED_SUBTAGS.includes(part));
+		}) ?? fallback
 	);
 }
 

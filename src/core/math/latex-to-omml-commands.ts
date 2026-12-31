@@ -15,6 +15,7 @@ import type { LatexParserContext } from './latex-to-omml-constructs';
 import {
 	parseDelimiter,
 	parseFuncApplication,
+	parseListAtom,
 	parseNary,
 	parseTextArgument,
 } from './latex-to-omml-constructs';
@@ -35,12 +36,15 @@ import type { OmmlNode } from './omml-to-mathml';
 function parseFraction(ctx: LatexParserContext, cmd: string): OmmlNode {
 	const num = ctx.parseGroup();
 	const den = ctx.parseGroup();
-	const frac: OmmlNode = { 'm:num': ctx.wrapE(num), 'm:den': ctx.wrapE(den) };
+	// Key order is element order on save, and `m:fPr` comes first in CT_F.
+	const frac: OmmlNode = {};
 	if (cmd === '\\sfrac' || cmd === '\\binom') {
 		frac['m:fPr'] = {
 			'm:type': { '@_val': cmd === '\\sfrac' ? 'lin' : 'noBar' },
 		} as unknown as OmmlNode;
 	}
+	frac['m:num'] = ctx.wrapE(num);
+	frac['m:den'] = ctx.wrapE(den);
 	const node: OmmlNode = { 'm:f': frac };
 	if (cmd === '\\binom') {
 		return { 'm:d': { 'm:e': node } as unknown as OmmlNode };
@@ -54,7 +58,7 @@ function parseRadical(ctx: LatexParserContext): OmmlNode {
 		ctx.next();
 		const degree: OmmlNode[] = [];
 		while (ctx.peek() && !(ctx.peek()!.type === 'text' && ctx.peek()!.value === ']')) {
-			const atom = ctx.parseAtom();
+			const atom = parseListAtom(ctx);
 			if (atom) {
 				degree.push(atom);
 			}
